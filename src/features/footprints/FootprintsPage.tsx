@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useAnchoredDialog } from '../../components/useAnchoredDialog'
 import { travelSlides } from '../carousel/carouselData'
 import { FootprintEditor } from './FootprintEditor'
 import { FootprintSelect } from './FootprintSelect'
@@ -131,6 +132,29 @@ function galleryLayout(width: number, gallery: Gallery, position: number, openin
 type GalleryCard = ReturnType<typeof galleryLayout>[number]
 type FilterSlide = { width: number; distance: number; outgoing: GalleryCard[] }
 
+function FootprintNoteDialog({ photo, anchor, onDismiss }: { photo: Footprint; anchor: HTMLButtonElement; onDismiss: () => void }) {
+  const title = useId()
+  const { dialogRef, close, backdropProps } = useAnchoredDialog({
+    anchor, initialFocus: '.fp-note-dialog-close', motion: 'card', onClose: () => {
+      onDismiss()
+      if (anchor.isConnected) anchor.focus({ preventScroll: true })
+    },
+  })
+  const place = photo.city && photo.city !== photo.province ? `${photo.city}, ${photo.province}` : photo.province
+
+  return <dialog className="fp-note-dialog" ref={dialogRef} aria-labelledby={title} {...backdropProps}
+    onCancel={event => { event.preventDefault(); close() }}>
+    <header className="fp-note-dialog-header">
+      <div>
+        <h2 id={title}>Journal note</h2>
+        <p><span>{place}</span>{photo.date && <time dateTime={photo.date}>{photo.date}</time>}</p>
+      </div>
+      <button type="button" className="fp-note-dialog-close" aria-label="Close note" onClick={() => close()}>×</button>
+    </header>
+    <div className="fp-note-dialog-body" tabIndex={0}><p>{photo.note}</p></div>
+  </dialog>
+}
+
 export function FootprintsPage({ ownerId, repository = serverFootprints }: {
   ownerId: number
   repository?: FootprintsRepository
@@ -140,7 +164,7 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
   const [gallery, setGallery] = useState<Gallery>({ ids: [] })
   const [filterSlide, setFilterSlide] = useState<FilterSlide | null>(null)
   const [editor, setEditor] = useState<'add' | Footprint | null>(null)
-  const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null)
+  const [noteDialog, setNoteDialog] = useState<{ photo: Footprint; anchor: HTMLButtonElement } | null>(null)
   const [noteClipped, setNoteClipped] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -223,24 +247,21 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
     chosenFilters.current = next
     setFilters(next)
     setNotice('')
-    setExpandedNoteId(null)
     slideToFilter({ ids: shufflePhotoIds(filterPhotos(photos, next)), version: ++galleryVersion.current })
   }
 
   function select(photo: Footprint, card: GalleryCard) {
     if (filterSlide) return
     setNotice('')
-    if (gallery.lead?.id !== photo.id) setExpandedNoteId(null)
     setGallery(current => ({ ...current, lead: photo, leadKey: card.key }))
     reel.scrollTo(reel.position + card.x - rightmostPhotoX(reel.width))
   }
 
   const lead = gallery.lead
   const hasLead = !!lead
-  const noteExpanded = !!lead && expandedNoteId === lead.id
   const noteText = lead?.note.trim() ?? ''
   const notePreview = noteText.split(/\r?\n[ \t]*\r?\n/, 1)[0]
-  const hasFullNote = !!noteText && (noteExpanded || notePreview !== noteText || noteClipped)
+  const hasFullNote = !!noteText && (notePreview !== noteText || noteClipped)
   const titleProvince = lead?.province ?? filters.province
   const canScrollReel = !filterSlide && gallery.ids.length > 0
 
@@ -258,7 +279,7 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
       const photoHeight = highestPhotoBefore(reel.width, reading.right - frame.left + 12)
       const spaceAroundNote = reading.bottom - frame.top - body.height + photoHeight + 24
       const lineHeight = Number.parseFloat(getComputedStyle(note).lineHeight)
-      const minimumNoteHeight = noteExpanded ? body.height : Math.min(note.scrollHeight, lineHeight * 3)
+      const minimumNoteHeight = Math.min(note.scrollHeight, lineHeight * 3)
       const title = heading.current?.querySelector<HTMLElement>(
         '.fp-title-current .fp-province-artwork, .fp-title-current .fp-province-fallback',
       )?.getBoundingClientRect()
@@ -269,10 +290,8 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
       const minimumHeight = Math.ceil(Math.max(spaceAroundNote + minimumNoteHeight, spaceForTitle))
       const noteRoom = Math.floor(Math.max(window.innerHeight, minimumHeight) - spaceAroundNote)
       scene.style.setProperty('--fp-minimum-height', `${minimumHeight}px`)
-      if (!noteExpanded) {
-        note.style.setProperty('--fp-note-lines', String(Math.max(1, Math.min(4, Math.floor(noteRoom / lineHeight)))))
-        setNoteClipped(note.scrollHeight - note.clientHeight > 1)
-      }
+      note.style.setProperty('--fp-note-lines', String(Math.max(1, Math.min(4, Math.floor(noteRoom / lineHeight)))))
+      setNoteClipped(note.scrollHeight - note.clientHeight > 1)
     }
     measure()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
@@ -285,11 +304,11 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
       scene.style.removeProperty('--fp-minimum-height')
       note.style.removeProperty('--fp-note-lines')
     }
-  }, [lead?.id, noteExpanded, noteText, titleProvince, reel.width])
+  }, [lead?.id, noteText, titleProvince, reel.width])
 
   useEffect(() => {
     const element = sceneElement.current
-    if (!element || !canScrollReel || editor) return
+    if (!element || !canScrollReel || editor || noteDialog) return
     function wheel(event: WheelEvent) {
       const target = event.target
       if (event.ctrlKey || (target instanceof Element && target.closest('dialog, .fp-select, .fp-note'))) return
@@ -305,7 +324,7 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [canScrollReel, editor, move])
+  }, [canScrollReel, editor, move, noteDialog])
 
   function closeEditor() {
     setEditor(null)
@@ -379,8 +398,8 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
           <JournalTitle province={titleProvince} headingRef={heading} />
           {lead ? (
             <div className="fp-details" ref={detailsElement} aria-live="polite">
-              <p id="fp-journal-note" key={lead.id} ref={noteElement} className="fp-note" data-expanded={noteExpanded}>
-                {noteExpanded ? lead.note : notePreview || <span>Note to be added</span>}
+              <p key={lead.id} ref={noteElement} className="fp-note">
+                {notePreview || <span>Note to be added</span>}
               </p>
               <div className="fp-detail-footer">
                 <dl className="fp-detail-meta">
@@ -389,10 +408,9 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
                   <div><dt className="fp-sr-only">Theme</dt><dd>{lead.themes.length ? lead.themes.join(' / ') : <span>Theme to be added</span>}</dd></div>
                 </dl>
                 {(hasFullNote || lead.ownerId === ownerId) && <div className="fp-detail-actions">
-                  {hasFullNote && <button type="button" className="fp-read-note"
-                    aria-expanded={noteExpanded} aria-controls="fp-journal-note"
-                    onClick={() => setExpandedNoteId(noteExpanded ? null : lead.id)}>
-                    {noteExpanded ? 'Show less' : 'Read full note'}
+                  {hasFullNote && <button type="button" className="fp-read-note" aria-haspopup="dialog"
+                    onClick={event => setNoteDialog({ photo: lead, anchor: event.currentTarget })}>
+                    Read full note
                   </button>}
                   {lead.ownerId === ownerId && <button type="button" className="fp-edit" onClick={event => {
                     editorTrigger.current = event.currentTarget
@@ -497,6 +515,7 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
       </div>
 
       <span className="fp-sr-only" role="status">{notice}</span>
+      {noteDialog && <FootprintNoteDialog photo={noteDialog.photo} anchor={noteDialog.anchor} onDismiss={() => setNoteDialog(null)} />}
       {editor && <FootprintEditor photo={editor === 'add' ? undefined : editor} anchor={editorTrigger.current}
         onSave={save} onDismiss={closeEditor}
         onDelete={editor !== 'add' && repository.remove ? async () => {

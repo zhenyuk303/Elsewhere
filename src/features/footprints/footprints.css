@@ -215,7 +215,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.fp-note[data-expanded='true'] { display: block; overflow: visible; }
 .fp-note > span {
   color: var(--fp-muted);
   font: 400 .85rem/1.55 'Google Sans Variable', Arial, sans-serif;
@@ -281,6 +280,83 @@
   cursor: pointer;
 }
 .fp-edit:hover, .fp-read-note:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.fp-note-dialog {
+  --fp-note-card-padding: clamp(18px, 4vw, 32px);
+  position: fixed;
+  inset: 0;
+  width: min(38rem, calc(100% - 28px));
+  max-height: min(82dvh, 44rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(35 48 104 / 14%);
+  border-radius: 18px;
+  background: #fbfaf8;
+  color: #292723;
+  box-shadow: 0 16px 48px rgb(22 26 34 / 20%);
+}
+
+.fp-note-dialog[open] { display: flex; flex-direction: column; }
+.fp-note-dialog::backdrop { background: rgb(33 38 48 / 26%); }
+
+.fp-note-dialog-header {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding: 18px var(--fp-note-card-padding) 16px;
+  border-bottom: 1px solid rgb(35 48 104 / 12%);
+}
+
+.fp-note-dialog-header h2 {
+  margin: 0;
+  color: var(--elsewhere-indigo);
+  font: 500 clamp(1.5rem, 4vw, 2.15rem)/1.12 Georgia, serif;
+}
+
+.fp-note-dialog-header p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin: 6px 0 0;
+  color: var(--fp-muted);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+
+.fp-note-dialog-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #eeedeb;
+  color: var(--elsewhere-indigo);
+  font: 400 1.45rem/1 Arial, sans-serif;
+  cursor: pointer;
+}
+
+.fp-note-dialog-close:hover { background: #e5e3df; }
+
+.fp-note-dialog-body {
+  min-height: 0;
+  padding: 18px var(--fp-note-card-padding) 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(35 48 104 / 32%) transparent;
+  font: 400 clamp(1rem, 1.3vw, 1.15rem)/1.8 var(--fp-prose-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fp-note-dialog-body p { margin: 0; }
+.fp-note-dialog-body:focus-visible { outline: 2px solid var(--elsewhere-indigo); outline-offset: -3px; }
 
 @media (min-width: 768px) {
   .fp-province-artwork {

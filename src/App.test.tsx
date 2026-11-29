@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { App } from './App'
 import { authenticate, currentUser, logout } from './features/auth/authApi'
+import { serverFootprints } from './features/footprints/footprintsApi'
 import {
   SUBPAGE_EXIT_MS,
   HOME_SUBPAGE_EXIT_MS,
@@ -696,6 +697,34 @@ describe('App', () => {
     expect(Number.parseFloat(selected.style.left)).toBe(rightmostLeft)
     const selectedRight = Number.parseFloat(selected.style.left) + Number.parseFloat(selected.style.width)
     expect(selectedRight).toBeCloseTo(window.innerWidth, 2)
+  })
+
+  it('opens the full footprint note in a dialog while keeping the inline preview', async () => {
+    const preview = 'A walk along the river.'
+    const remainder = 'The lanterns were still glowing when we took the last ferry home.'
+    const list = vi.spyOn(serverFootprints, 'list').mockResolvedValueOnce([{
+      id: 'river-photo', ownerId: 1, province: 'Anhui', city: 'Huangshan', date: '2025-04-12',
+      note: `${preview}\n\n${remainder}`, themes: [], image: { src: '/river.webp', thumbnailSrc: '/river.webp' },
+    }])
+    try {
+      await renderAuthenticatedHomepage()
+      await openFootprintsFromHome()
+      fireEvent.click(screen.getAllByRole('button', { name: 'View photo from Anhui' })[0])
+      const inlineNote = screen.getByText(preview)
+      const openNote = screen.getByRole('button', { name: 'Read full note' })
+      fireEvent.click(openNote)
+
+      const dialog = screen.getByRole('dialog', { name: 'Journal note' })
+      expect(within(dialog).getByText(/last ferry home/)).toBeVisible()
+      expect(inlineNote).toHaveTextContent(preview)
+      expect(inlineNote).not.toHaveTextContent(remainder)
+      expect(within(dialog).getByText('Huangshan, Anhui')).toBeVisible()
+      fireEvent(dialog, new Event('cancel', { cancelable: true }))
+      expect(dialog).not.toBeInTheDocument()
+      expect(openNote).toHaveFocus()
+    } finally {
+      list.mockRestore()
+    }
   })
 
   it('moves the outgoing photos continuously before settling on the selected province', async () => {
