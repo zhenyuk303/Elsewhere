@@ -66,34 +66,34 @@ body.home-view {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .homepage[data-footprints-transition='leaving'] :is(
-    .homepage-route-content, .homepage-intro-visual, .homepage-intro-counter, .homepage-indigo-curtain
+  .homepage-route-stage,
+  .homepage-intro-visual,
+  .homepage-intro-counter,
+  .homepage-indigo-curtain {
+    transition: opacity var(--page-exit-duration) ease;
+  }
+
+  .homepage[data-page-transition='leaving'] :is(
+    .homepage-route-stage, .homepage-intro-visual, .homepage-intro-counter, .homepage-indigo-curtain
   ) {
-    animation: homepage-content-exit var(--home-footprints-exit) ease both;
-  }
-
-  .homepage-footprints-content {
-    transition: opacity var(--footprints-guides-exit) ease,
-                transform var(--footprints-guides-exit) var(--home-fast-out);
-  }
-
-  .homepage-footprints-content[data-leaving='true'] {
     opacity: 0;
-    transform: translateY(-5px);
   }
 
-  .homepage-guides-arrival {
-    animation: homepage-guides-arrive 165ms var(--home-fast-out) both;
+  .homepage[data-page-arriving='true'] :is(.homepage-route-content, .homepage-intro-visual) {
+    animation: homepage-content-arrive 200ms var(--home-fast-out);
+  }
+
+  .homepage:is([data-page='guides'], [data-page='community'])[data-page-arriving='true'] .homepage-route-stage > section {
+    animation: homepage-subpage-arrive 200ms var(--home-fast-out);
   }
 }
 
-@keyframes homepage-content-exit {
-  to { opacity: 0; }
+@keyframes homepage-content-arrive {
+  from { opacity: 0; }
 }
 
-@keyframes homepage-guides-arrive {
-  /* Start above the resting position so the full-height page stays within the viewport. */
-  from { opacity: .68; transform: translateY(-5px); }
+@keyframes homepage-subpage-arrive {
+  from { opacity: 0; transform: translateY(-5px); }
 }
 
 .homepage-indigo-curtain {
@@ -107,7 +107,8 @@ body.home-view {
 
 .homepage--lifting .homepage-indigo-curtain {
   clip-path: inset(0 0 100% 0);
-  transition: clip-path 1200ms cubic-bezier(0.73, 0.15, 0.15, 0.99);
+  transition: clip-path 1200ms cubic-bezier(0.73, 0.15, 0.15, 0.99),
+              opacity var(--page-exit-duration) ease;
 }
 
 .homepage--ready .homepage-indigo-curtain {
@@ -333,7 +334,8 @@ body.home-view {
 
 .homepage--lifting .homepage-intro-visual {
   transform: translateY(-9svh);
-  transition: transform 800ms cubic-bezier(0.65, 0, 0.35, 1) 100ms;
+  transition: transform 800ms cubic-bezier(0.65, 0, 0.35, 1) 100ms,
+              opacity var(--page-exit-duration) ease;
 }
 
 .homepage--ready .homepage-intro-visual {

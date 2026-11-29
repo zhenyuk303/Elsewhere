@@ -3,13 +3,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Blob as NodeBlob } from 'node:buffer'
 import { createHash, webcrypto } from 'node:crypto'
 import { serverFootprints } from './footprintsApi'
+import * as photoData from './footprintsData'
 
 const draft = {
   image: { src: '/images/carousel/%E5%AE%89%E5%BE%BD.webp', thumbnailSrc: '/small.webp' },
   province: 'Anhui', city: 'Hefei', date: '', note: '', themes: [] as [],
 }
 
-afterEach(() => { vi.unstubAllGlobals(); window.localStorage.clear() })
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); window.localStorage.clear() })
 
 it('uses authenticated API requests and encodes seed identifiers', async () => {
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...draft, id: 'id', ownerId: 1 }) })
@@ -31,6 +32,25 @@ it('imports only the current account browser records before listing', async () =
   expect(fetch.mock.calls[0][0]).toBe('/api/footprints/import')
   expect(JSON.parse(fetch.mock.calls[0][1].body).records).toHaveLength(1)
   expect(fetch.mock.calls[1][0]).toBe('/api/footprints')
+})
+
+it('uses the private folder for bundled seeds without replacing uploaded photos', async () => {
+  const seed = { ...draft, ownerId: 1, id: 'seed:1:Anhui' }
+  const replaced = { ...draft, ownerId: 1, id: 'seed:1:Beijing', image: { src: '/api/footprints/custom/image', thumbnailSrc: '/api/footprints/custom/image' } }
+  const other = { ...seed, ownerId: 2, id: 'seed:2:Anhui' }
+  vi.spyOn(photoData, 'fetchLocalPhotoFiles').mockResolvedValue(['安徽.jpg', '北京.jpg'])
+  const fetch = vi.fn().mockResolvedValueOnce(ok([seed, replaced, other])).mockResolvedValueOnce(ok(seed))
+  vi.stubGlobal('fetch', fetch)
+
+  const [local, uploaded, otherAccount] = await serverFootprints.list(1)
+  const localSrc = '/api/local-footprints/%E5%AE%89%E5%BE%BD.jpg'
+  expect(local).toEqual({ ...seed, image: { src: localSrc, thumbnailSrc: `${localSrc}?thumb` } })
+  expect(uploaded).toEqual(replaced)
+  expect(otherAccount).toEqual(other)
+
+  const saved = await serverFootprints.save(1, { ...local, note: 'Updated note' }, seed.id)
+  expect(JSON.parse(fetch.mock.calls[1][1].body).image.src).toBe(seed.image.src)
+  expect(saved.image).toEqual(local.image)
 })
 
 it('surfaces backend validation and expired-session errors', async () => {

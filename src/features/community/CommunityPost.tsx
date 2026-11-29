@@ -1,7 +1,12 @@
 import { useId, type MouseEvent } from 'react'
 import { useAnchoredDialog } from '../../components/useAnchoredDialog'
+import { GuideItinerary } from '../guides/GuideItinerary'
 import { CommunityIcon } from './CommunityIcon'
+import { CommunityPostComments } from './CommunityPostComments'
+import { EditorialPhotoGallery } from './EditorialPhotoGallery'
 import type { CommunityPost as Post } from './communityData'
+import { communityAuthor, type CommunityComment } from './communitySocial'
+import './community-social.css'
 
 const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
@@ -15,9 +20,11 @@ function postPhotos(post: Post) {
 }
 
 function PostLocation({ post }: { post: Post }) {
+  const place = post.editorial && post.city && post.province && post.province !== post.city
+    ? `${post.city}, ${post.province}` : post.city || post.province || 'Location not set'
   return <span className="community-post-location">
-    <time dateTime={post.publishedAt}>{formatCommunityDate(post.publishedAt)}</time>
-    <span>{post.city || post.province || 'Location not set'}</span>
+    {post.publishedAt && <time dateTime={post.publishedAt}>{formatCommunityDate(post.publishedAt)}</time>}
+    <span>{place}</span>
   </span>
 }
 
@@ -27,7 +34,7 @@ function LikeButton({ post, liked, onLike, loading }: LikeProps) {
   return <button type="button" className="community-like" aria-pressed={liked} disabled={loading}
     aria-label={`Like ${post.title}`} onClick={() => onLike(post.id)}>
     <CommunityIcon name="likes" />
-    <span>{post.likeCount + Number(liked)}</span>
+    {!post.editorial && <span>{post.likeCount + Number(liked)}</span>}
   </button>
 }
 
@@ -57,39 +64,58 @@ export function CommunityPostCard({ post, liked, onLike, loading, priority, onOp
   </article>
 }
 
-export function CommunityPostReader({ post, liked, onLike, loading, anchor, onDismiss }: LikeProps & {
+export function CommunityPostReader({ post, liked, onLike, loading, anchor, comments, canReply, socialLoading, socialError, onOpenAuthor, onComment, onDismiss }: LikeProps & {
   anchor: HTMLButtonElement
+  comments: CommunityComment[]
+  canReply: boolean
+  socialLoading: boolean
+  socialError: string
+  onOpenAuthor: (post: Post, anchor: HTMLButtonElement) => void
+  onComment: (body: string, replyTo?: string) => void
   onDismiss: () => void
 }) {
   const headingId = useId()
   const { dialogRef, close, backdropProps } = useAnchoredDialog({
-    anchor, onClose: onDismiss, initialFocus: '.community-reader-close', motion: 'card',
+    anchor, onClose: onDismiss, initialFocus: '.community-reader-scroll', motion: 'card',
   })
-  const [cover, ...photos] = postPhotos(post)
+  const images = postPhotos(post)
+  const [cover, ...photos] = images
+  const author = communityAuthor(post)
+  const attachment = post.attachment
+  const itinerary = attachment?.kind === 'guide' ? attachment.itinerary : undefined
+  const generated = attachment?.itinerarySource === 'generated'
 
   return <dialog className="community-post-reader" aria-labelledby={headingId} ref={dialogRef}
     {...backdropProps} onCancel={event => { event.preventDefault(); close() }}>
-    <div className="community-reader-scroll">
-      {cover && <img className="community-reader-cover" src={cover.src} alt={cover.alt} decoding="async" />}
+    <div className="community-reader-scroll" tabIndex={-1}>
+      {post.editorial && images.length > 1 ? <EditorialPhotoGallery photos={images} /> : (
+        cover && <img className="community-reader-cover" src={cover.src} alt={cover.alt} decoding="async" />
+      )}
       <article className="community-reader-copy">
         <div className="community-reader-byline">
-          <p>{post.author}</p>
+          <button type="button" className="community-reader-author" onClick={event => onOpenAuthor(post, event.currentTarget)}
+            aria-label={`View ${author.name}'s profile`}>
+            <span className="community-author-avatar" aria-hidden="true">{author.initials}</span>{author.name}
+          </button>
           <LikeButton post={post} liked={liked} onLike={onLike} loading={loading} />
         </div>
         <h2 id={headingId}>{post.title}</h2>
         <PostLocation post={post} />
         {post.body && <p className="community-reader-body">{post.body}</p>}
-        {post.attachment && (
+        {attachment && (
           <>
             <span className="community-reader-source">
-              {post.attachment.kind === 'guide' ? 'Shared guide' : 'Shared footprint'}
+              {attachment.kind === 'guide' ? 'Shared guide' : 'Shared footprint'}
             </span>
-            {post.attachment.body && <p className="community-reader-body">{post.attachment.body}</p>}
+            {attachment.body && (!generated || !itinerary?.length) && <p className="community-reader-body">{attachment.body}</p>}
+            {!!itinerary?.length && <GuideItinerary days={itinerary} generated={generated} />}
           </>
         )}
-        {photos.length > 0 && <div className="community-reader-photos">
+        {!post.editorial && photos.length > 0 && <div className="community-reader-photos">
           {photos.map((photo, index) => <img key={index} src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />)}
         </div>}
+        <CommunityPostComments comments={comments} authorId={post.ownerId} canReply={canReply} loading={socialLoading}
+          error={socialError} onComment={onComment} />
       </article>
     </div>
     <button type="button" className="community-reader-close" aria-label="Close post" onClick={() => close()}>

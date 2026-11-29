@@ -1,0 +1,1790 @@
+{
+  "ne-summer-palace": [
+    {
+      "file": "ne-summer-palace.webp",
+      "alt": "北京旅行配图 · Summer Palace"
+    },
+    {
+      "file": "ne-summer-palace-02.webp",
+      "alt": "北京 · Summer Palace（图 2）"
+    },
+    {
+      "file": "ne-summer-palace-03.webp",
+      "alt": "北京 · Summer Palace（图 3）"
+    }
+  ],
+  "ne-temple-heaven": [
+    {
+      "file": "ne-temple-heaven.webp",
+      "alt": "北京旅行配图 · Temple of Heaven"
+    }
+  ],
+  "ne-jingshan": [
+    {
+      "file": "ne-jingshan.webp",
+      "alt": "北京旅行配图 · Jingshan Park"
+    }
+  ],
+  "ne-observatory": [
+    {
+      "file": "ne-observatory.webp",
+      "alt": "北京旅行配图 · Beijing Ancient Observatory"
+    },
+    {
+      "file": "ne-observatory-02.webp",
+      "alt": "北京 · Beijing Ancient Observatory（图 2）"
+    }
+  ],
+  "ne-fragrant-hills": [
+    {
+      "file": "ne-fragrant-hills.webp",
+      "alt": "北京旅行配图 · Fragrant Hills"
+    }
+  ],
+  "ne-five-avenues": [
+    {
+      "file": "ne-five-avenues.webp",
+      "alt": "天津五大道的街道建筑"
+    }
+  ],
+  "ne-guwenhua": [
+    {
+      "file": "ne-guwenhua.webp",
+      "alt": "天津旅行配图 · Guwenhua Jie"
+    },
+    {
+      "file": "ne-guwenhua-02.webp",
+      "alt": "天津 · Guwenhua Jie（图 2）"
+    }
+  ],
+  "ne-tianjin-eye": [
+    {
+      "file": "ne-tianjin-eye.webp",
+      "alt": "天津旅行配图 · Tianjin Eye"
+    }
+  ],
+  "ne-chengde-resort": [
+    {
+      "file": "ne-chengde-resort.webp",
+      "alt": "承德旅行配图 · Chengde Mountain Resort"
+    }
+  ],
+  "ne-shanhai-pass": [
+    {
+      "file": "ne-shanhai-pass.webp",
+      "alt": "秦皇岛旅行配图 · Shanhai Pass"
+    },
+    {
+      "file": "ne-shanhai-pass-03.webp",
+      "alt": "秦皇岛 · Shanhai Pass（图 2）"
+    }
+  ],
+  "ne-eastern-qing": [
+    {
+      "file": "ne-eastern-qing.webp",
+      "alt": "河北清东陵的裕陵建筑"
+    },
+    {
+      "file": "ne-eastern-qing-02.webp",
+      "alt": "唐山 · Eastern Qing tombs（图 2）"
+    },
+    {
+      "file": "ne-eastern-qing-03.webp",
+      "alt": "唐山 · Eastern Qing tombs（图 3）"
+    }
+  ],
+  "ne-zhaozhou": [
+    {
+      "file": "ne-zhaozhou.webp",
+      "alt": "石家庄旅行配图 · Anji Bridge"
+    }
+  ],
+  "ne-longxing": [
+    {
+      "file": "ne-longxing.webp",
+      "alt": "石家庄旅行配图 · Longxing Temple"
+    }
+  ],
+  "ne-yungang": [
+    {
+      "file": "ne-yungang.webp",
+      "alt": "大同旅行配图 · Yungang Grottoes"
+    },
+    {
+      "file": "ne-yungang-02.webp",
+      "alt": "大同 · Yungang Grottoes（图 2）"
+    },
+    {
+      "file": "ne-yungang-03.webp",
+      "alt": "大同 · Yungang Grottoes（图 3）"
+    }
+  ],
+  "ne-hanging": [
+    {
+      "file": "ne-hanging.webp",
+      "alt": "大同旅行配图 · Hanging Temple"
+    }
+  ],
+  "ne-fogong": [
+    {
+      "file": "ne-fogong.webp",
+      "alt": "朔州旅行配图 · Pagoda of Fogong Temple"
+    },
+    {
+      "file": "ne-fogong-02.webp",
+      "alt": "朔州 · Pagoda of Fogong Temple（图 2）"
+    }
+  ],
+  "ne-pingyao": [
+    {
+      "file": "ne-pingyao.webp",
+      "alt": "晋中旅行配图 · Pingyao"
+    },
+    {
+      "file": "ne-pingyao-02.webp",
+      "alt": "晋中 · Pingyao（图 2）"
+    },
+    {
+      "file": "ne-pingyao-03.webp",
+      "alt": "晋中 · Pingyao（图 3）"
+    }
+  ],
+  "ne-hukou": [
+    {
+      "file": "ne-hukou.webp",
+      "alt": "临汾旅行配图 · Hukou Waterfalls"
+    }
+  ],
+  "ne-mount-tai": [
+    {
+      "file": "ne-mount-tai.webp",
+      "alt": "泰安旅行配图 · Mount Tai"
+    }
+  ],
+  "ne-qufu": [
+    {
+      "file": "ne-qufu.webp",
+      "alt": "济宁旅行配图 · Temple of Confucius, Qufu"
+    },
+    {
+      "file": "ne-qufu-02.webp",
+      "alt": "济宁 · Temple of Confucius, Qufu（图 2）"
+    }
+  ],
+  "ne-zhanqiao": [
+    {
+      "file": "ne-zhanqiao.webp",
+      "alt": "青岛旅行配图 · Zhanqiao Pier"
+    }
+  ],
+  "ne-baotu": [
+    {
+      "file": "ne-baotu.webp",
+      "alt": "济南旅行配图 · Baotu Spring"
+    }
+  ],
+  "ne-penglai": [
+    {
+      "file": "ne-penglai.webp",
+      "alt": "烟台旅行配图 · Penglai Pavilion"
+    }
+  ],
+  "ne-longmen": [
+    {
+      "file": "ne-longmen.webp",
+      "alt": "洛阳旅行配图 · Longmen Grottoes"
+    },
+    {
+      "file": "ne-longmen-02.webp",
+      "alt": "洛阳 · Longmen Grottoes（图 2）"
+    },
+    {
+      "file": "ne-longmen-03.webp",
+      "alt": "洛阳 · Longmen Grottoes（图 3）"
+    }
+  ],
+  "ne-white-horse": [
+    {
+      "file": "ne-white-horse.webp",
+      "alt": "河南洛阳白马寺山门"
+    }
+  ],
+  "ne-shaolin": [
+    {
+      "file": "ne-shaolin.webp",
+      "alt": "郑州旅行配图 · Shaolin Monastery"
+    }
+  ],
+  "ne-yuntai": [
+    {
+      "file": "ne-yuntai.webp",
+      "alt": "焦作旅行配图 · Yuntai Mountain (Henan)"
+    },
+    {
+      "file": "ne-yuntai-02.webp",
+      "alt": "焦作 · Yuntai Mountain（图 2）"
+    },
+    {
+      "file": "ne-yuntai-03.webp",
+      "alt": "焦作 · Yuntai Mountain（图 3）"
+    }
+  ],
+  "ne-red-flag": [
+    {
+      "file": "ne-red-flag.webp",
+      "alt": "安阳旅行配图 · Red Flag Canal"
+    }
+  ],
+  "ne-yu-garden": [
+    {
+      "file": "ne-yu-garden.webp",
+      "alt": "上海旅行配图 · Yu Garden"
+    }
+  ],
+  "ne-shanghai-tower": [
+    {
+      "file": "ne-shanghai-tower.webp",
+      "alt": "上海旅行配图 · Shanghai Tower"
+    },
+    {
+      "file": "ne-shanghai-tower-02.webp",
+      "alt": "上海 · Shanghai Tower（图 2）"
+    },
+    {
+      "file": "ne-shanghai-tower-03.webp",
+      "alt": "上海 · Shanghai Tower（图 3）"
+    }
+  ],
+  "ne-bund": [
+    {
+      "file": "ne-bund.webp",
+      "alt": "上海旅行配图 · The Bund"
+    },
+    {
+      "file": "ne-bund-02.webp",
+      "alt": "上海 · The Bund（图 2）"
+    },
+    {
+      "file": "ne-bund-03.webp",
+      "alt": "上海 · The Bund（图 3）"
+    }
+  ],
+  "ne-xintiandi": [
+    {
+      "file": "ne-xintiandi.webp",
+      "alt": "上海旅行配图 · Xintiandi"
+    }
+  ],
+  "ne-west-lake": [
+    {
+      "file": "ne-west-lake.webp",
+      "alt": "杭州旅行配图 · West Lake"
+    }
+  ],
+  "ne-lingyin": [
+    {
+      "file": "ne-lingyin.webp",
+      "alt": "杭州旅行配图 · Lingyin Temple"
+    },
+    {
+      "file": "ne-lingyin-02.webp",
+      "alt": "杭州 · Lingyin Temple（图 2）"
+    },
+    {
+      "file": "ne-lingyin-03.webp",
+      "alt": "杭州 · Lingyin Temple（图 3）"
+    }
+  ],
+  "ne-xitang": [
+    {
+      "file": "ne-xitang.webp",
+      "alt": "嘉兴旅行配图 · Xitang"
+    }
+  ],
+  "ne-nanxun": [
+    {
+      "file": "ne-nanxun.webp",
+      "alt": "湖州旅行配图 · Nanxun, Huzhou"
+    }
+  ],
+  "ne-humble-garden": [
+    {
+      "file": "ne-humble-garden.webp",
+      "alt": "苏州旅行配图 · Humble Administrator's Garden"
+    },
+    {
+      "file": "ne-humble-garden-02.webp",
+      "alt": "苏州 · Humble Administrator's Garden（图 2）"
+    },
+    {
+      "file": "ne-humble-garden-03.webp",
+      "alt": "苏州 · Humble Administrator's Garden（图 3）"
+    }
+  ],
+  "ne-lingering": [
+    {
+      "file": "ne-lingering.webp",
+      "alt": "苏州旅行配图 · Lingering Garden"
+    }
+  ],
+  "ne-tiger-hill": [
+    {
+      "file": "ne-tiger-hill.webp",
+      "alt": "苏州旅行配图 · Tiger Hill, Suzhou"
+    }
+  ],
+  "ne-nanjing-wall": [
+    {
+      "file": "ne-nanjing-wall.webp",
+      "alt": "南京中华门附近的古城墙"
+    },
+    {
+      "file": "ne-nanjing-wall-02.webp",
+      "alt": "南京 · City Wall of Nanjing（图 2）"
+    },
+    {
+      "file": "ne-nanjing-wall-03.webp",
+      "alt": "南京 · City Wall of Nanjing（图 3）"
+    }
+  ],
+  "ne-huangshan": [
+    {
+      "file": "ne-huangshan.webp",
+      "alt": "黄山旅行配图 · Huangshan"
+    },
+    {
+      "file": "ne-huangshan-02.webp",
+      "alt": "黄山 · Huangshan（图 2）"
+    },
+    {
+      "file": "ne-huangshan-03.webp",
+      "alt": "黄山 · Huangshan（图 3）"
+    }
+  ],
+  "ne-hongcun": [
+    {
+      "file": "ne-hongcun.webp",
+      "alt": "黄山旅行配图 · Hongcun"
+    }
+  ],
+  "ne-xidi": [
+    {
+      "file": "ne-xidi.webp",
+      "alt": "黄山旅行配图 · Xidi"
+    },
+    {
+      "file": "ne-xidi-02.webp",
+      "alt": "黄山 · Xidi（图 2）"
+    }
+  ],
+  "ne-jiuhua": [
+    {
+      "file": "ne-jiuhua.webp",
+      "alt": "池州旅行配图 · Mount Jiuhua"
+    },
+    {
+      "file": "ne-jiuhua-02.webp",
+      "alt": "池州 · Mount Jiuhua（图 2）"
+    },
+    {
+      "file": "ne-jiuhua-03.webp",
+      "alt": "池州 · Mount Jiuhua（图 3）"
+    }
+  ],
+  "ne-sophia": [
+    {
+      "file": "ne-sophia.webp",
+      "alt": "哈尔滨旅行配图 · Saint Sophia Cathedral, Harbin"
+    }
+  ],
+  "ne-zhalong": [
+    {
+      "file": "ne-zhalong.webp",
+      "alt": "齐齐哈尔旅行配图 · Zhalong Nature Reserve"
+    }
+  ],
+  "ne-heaven-lake": [
+    {
+      "file": "ne-heaven-lake.webp",
+      "alt": "延边旅行配图 · Heaven Lake"
+    },
+    {
+      "file": "ne-heaven-lake-02.webp",
+      "alt": "延边 · Heaven Lake（图 2）"
+    }
+  ],
+  "ne-manchukuo-palace": [
+    {
+      "file": "ne-manchukuo-palace.webp",
+      "alt": "长春伪满皇宫博物院同德殿"
+    }
+  ],
+  "ne-mukden": [
+    {
+      "file": "ne-mukden.webp",
+      "alt": "沈阳故宫大政殿"
+    },
+    {
+      "file": "ne-mukden-02.webp",
+      "alt": "沈阳 · Mukden Palace（图 2）"
+    }
+  ],
+  "ne-xinghai": [
+    {
+      "file": "ne-xinghai.webp",
+      "alt": "大连旅行配图 · Xinghai Square"
+    }
+  ],
+  "se-hk-peak": [
+    {
+      "file": "se-hk-peak.webp",
+      "alt": "香港旅行配图 · Victoria Peak"
+    },
+    {
+      "file": "se-hk-peak-02.webp",
+      "alt": "香港 · Victoria Peak（图 2）"
+    },
+    {
+      "file": "se-hk-peak-03.webp",
+      "alt": "香港 · Victoria Peak（图 3）"
+    }
+  ],
+  "se-hk-tai-o": [
+    {
+      "file": "se-hk-tai-o.webp",
+      "alt": "香港旅行配图 · Tai O"
+    }
+  ],
+  "se-hk-stars": [
+    {
+      "file": "se-hk-stars.webp",
+      "alt": "香港旅行配图 · Avenue of Stars, Hong Kong"
+    }
+  ],
+  "se-mo-ruins": [
+    {
+      "file": "se-mo-ruins.webp",
+      "alt": "澳门旅行配图 · Ruins of Saint Paul's"
+    }
+  ],
+  "se-mo-guia": [
+    {
+      "file": "se-mo-guia.webp",
+      "alt": "澳门旅行配图 · Guia Fortress"
+    }
+  ],
+  "se-mo-coloane": [
+    {
+      "file": "se-mo-coloane.webp",
+      "alt": "澳门旅行配图 · Coloane"
+    }
+  ],
+  "se-mo-senado": [
+    {
+      "file": "se-mo-senado.webp",
+      "alt": "澳门旅行配图 · Senado Square"
+    }
+  ],
+  "se-fj-gulangyu": [
+    {
+      "file": "se-fj-gulangyu.webp",
+      "alt": "厦门旅行配图 · Gulangyu"
+    },
+    {
+      "file": "se-fj-gulangyu-02.webp",
+      "alt": "厦门 · Gulangyu（图 2）"
+    },
+    {
+      "file": "se-fj-gulangyu-03.webp",
+      "alt": "厦门 · Gulangyu（图 3）"
+    }
+  ],
+  "se-fj-nanputuo": [
+    {
+      "file": "se-fj-nanputuo.webp",
+      "alt": "福建厦门南普陀寺建筑与庭院"
+    }
+  ],
+  "se-fj-tulou": [
+    {
+      "file": "se-fj-tulou.webp",
+      "alt": "龙岩旅行配图 · Fujian tulou"
+    }
+  ],
+  "se-fj-kaiyuan": [
+    {
+      "file": "se-fj-kaiyuan.webp",
+      "alt": "泉州旅行配图 · Kaiyuan Temple (Quanzhou)"
+    },
+    {
+      "file": "se-fj-kaiyuan-02.webp",
+      "alt": "泉州 · Kaiyuan Temple（图 2）"
+    }
+  ],
+  "se-fj-luoyang": [
+    {
+      "file": "se-fj-luoyang.webp",
+      "alt": "泉州旅行配图 · Luoyang Bridge"
+    }
+  ],
+  "se-fj-wuyi": [
+    {
+      "file": "se-fj-wuyi.webp",
+      "alt": "武夷山旅行配图 · Mount Wuyi"
+    },
+    {
+      "file": "se-fj-wuyi-02.webp",
+      "alt": "武夷山 · Mount Wuyi（图 2）"
+    },
+    {
+      "file": "se-fj-wuyi-03.webp",
+      "alt": "武夷山 · Mount Wuyi（图 3）"
+    }
+  ],
+  "se-gd-chen": [
+    {
+      "file": "se-gd-chen.webp",
+      "alt": "广州旅行配图 · Chen Clan Ancestral Hall"
+    },
+    {
+      "file": "se-gd-chen-02.webp",
+      "alt": "广州 · Chen Clan Ancestral Hall（图 2）"
+    }
+  ],
+  "se-gd-shamian": [
+    {
+      "file": "se-gd-shamian.webp",
+      "alt": "广州沙面的街角与历史建筑"
+    }
+  ],
+  "se-gd-tower": [
+    {
+      "file": "se-gd-tower.webp",
+      "alt": "广州旅行配图 · Canton Tower"
+    },
+    {
+      "file": "se-gd-tower-02.webp",
+      "alt": "广州 · Canton Tower（图 2）"
+    }
+  ],
+  "se-gd-kaiping": [
+    {
+      "file": "se-gd-kaiping.webp",
+      "alt": "江门旅行配图 · Kaiping Diaolou"
+    },
+    {
+      "file": "se-gd-kaiping-02.webp",
+      "alt": "江门 · Kaiping Diaolou（图 2）"
+    },
+    {
+      "file": "se-gd-kaiping-03.webp",
+      "alt": "江门 · Kaiping Diaolou（图 3）"
+    }
+  ],
+  "se-gd-guangji": [
+    {
+      "file": "se-gd-guangji.webp",
+      "alt": "潮州旅行配图 · Guangji Bridge (Chaozhou)"
+    },
+    {
+      "file": "se-gd-guangji-02.webp",
+      "alt": "潮州 · Guangji Bridge（图 2）"
+    }
+  ],
+  "se-gx-li-river": [
+    {
+      "file": "se-gx-li-river.webp",
+      "alt": "桂林旅行配图 · Li River"
+    },
+    {
+      "file": "se-gx-li-river-02.webp",
+      "alt": "桂林 · Li River（图 2）"
+    }
+  ],
+  "se-gx-yangshuo": [
+    {
+      "file": "se-gx-yangshuo.webp",
+      "alt": "广西阳朔稻田与峰林"
+    },
+    {
+      "file": "se-gx-yangshuo-02.webp",
+      "alt": "桂林 · Yangshuo County（图 2）"
+    },
+    {
+      "file": "se-gx-yangshuo-03.webp",
+      "alt": "桂林 · Yangshuo County（图 3）"
+    }
+  ],
+  "se-gx-longsheng": [
+    {
+      "file": "se-gx-longsheng.webp",
+      "alt": "桂林旅行配图 · Longsheng Rice Terraces"
+    },
+    {
+      "file": "se-gx-longsheng-02.webp",
+      "alt": "桂林 · Longsheng Rice Terraces（图 2）"
+    },
+    {
+      "file": "se-gx-longsheng-03.webp",
+      "alt": "桂林 · Longsheng Rice Terraces（图 3）"
+    }
+  ],
+  "se-gx-detian": [
+    {
+      "file": "se-gx-detian.webp",
+      "alt": "崇左旅行配图 · Ban Gioc–Detian Falls"
+    },
+    {
+      "file": "se-gx-detian-02.webp",
+      "alt": "崇左 · Ban Gioc–Detian Falls（图 2）"
+    }
+  ],
+  "se-gx-chengyang": [
+    {
+      "file": "se-gx-chengyang.webp",
+      "alt": "广西三江程阳风雨桥"
+    }
+  ],
+  "se-hi-yalong": [
+    {
+      "file": "se-hi-yalong.webp",
+      "alt": "三亚旅行配图 · Yalong Bay"
+    }
+  ],
+  "se-hi-wuzhizhou": [
+    {
+      "file": "se-hi-wuzhizhou.webp",
+      "alt": "海南三亚蜈支洲岛海岸"
+    },
+    {
+      "file": "se-hi-wuzhizhou-02.webp",
+      "alt": "三亚 · Wuzhizhou Island（图 2）"
+    },
+    {
+      "file": "se-hi-wuzhizhou-03.webp",
+      "alt": "三亚 · Wuzhizhou Island（图 3）"
+    }
+  ],
+  "se-hi-qilou": [
+    {
+      "file": "se-hi-qilou.webp",
+      "alt": "海口骑楼老街中山路"
+    }
+  ],
+  "se-hn-zhangjiajie": [
+    {
+      "file": "se-hn-zhangjiajie.webp",
+      "alt": "张家界旅行配图 · Zhangjiajie National Forest Park"
+    },
+    {
+      "file": "se-hn-zhangjiajie-02.webp",
+      "alt": "张家界 · Zhangjiajie National Forest Park（图 2）"
+    },
+    {
+      "file": "se-hn-zhangjiajie-03.webp",
+      "alt": "张家界 · Zhangjiajie National Forest Park（图 3）"
+    }
+  ],
+  "se-hn-fenghuang": [
+    {
+      "file": "se-hn-fenghuang.webp",
+      "alt": "湘西旅行配图 · Fenghuang County"
+    }
+  ],
+  "se-hn-yueyang": [
+    {
+      "file": "se-hn-yueyang.webp",
+      "alt": "岳阳旅行配图 · Yueyang Tower"
+    }
+  ],
+  "se-hb-yellow-crane": [
+    {
+      "file": "se-hb-yellow-crane.webp",
+      "alt": "武汉旅行配图 · Yellow Crane Tower"
+    }
+  ],
+  "se-hb-wudang": [
+    {
+      "file": "se-hb-wudang.webp",
+      "alt": "十堰旅行配图 · Wudang Mountains"
+    },
+    {
+      "file": "se-hb-wudang-03.webp",
+      "alt": "十堰 · Wudang Mountains（图 2）"
+    }
+  ],
+  "se-hb-bridge": [
+    {
+      "file": "se-hb-bridge.webp",
+      "alt": "武汉旅行配图 · Wuhan Yangtze River Bridge"
+    }
+  ],
+  "se-hb-enshi": [
+    {
+      "file": "se-hb-enshi.webp",
+      "alt": "恩施旅行配图 · Enshi Grand Canyon"
+    },
+    {
+      "file": "se-hb-enshi-02.webp",
+      "alt": "恩施 · Enshi Grand Canyon（图 2）"
+    }
+  ],
+  "se-jx-tengwang": [
+    {
+      "file": "se-jx-tengwang.webp",
+      "alt": "南昌旅行配图 · Tengwang Pavilion"
+    }
+  ],
+  "se-jx-lu": [
+    {
+      "file": "se-jx-lu.webp",
+      "alt": "九江旅行配图 · Mount Lu"
+    },
+    {
+      "file": "se-jx-lu-02.webp",
+      "alt": "九江 · Mount Lu（图 2）"
+    }
+  ],
+  "se-jx-wuyuan": [
+    {
+      "file": "se-jx-wuyuan.webp",
+      "alt": "上饶旅行配图 · Wuyuan County, Jiangxi"
+    }
+  ],
+  "se-jx-jingdezhen": [
+    {
+      "file": "se-jx-jingdezhen.webp",
+      "alt": "景德镇旅行配图 · Jingdezhen"
+    },
+    {
+      "file": "se-jx-jingdezhen-02.webp",
+      "alt": "景德镇 · Jingdezhen（图 2）"
+    },
+    {
+      "file": "se-jx-jingdezhen-03.webp",
+      "alt": "景德镇 · Jingdezhen（图 3）"
+    }
+  ],
+  "se-tw-jiufen": [
+    {
+      "file": "se-tw-jiufen.webp",
+      "alt": "新北旅行配图 · Jiufen"
+    }
+  ],
+  "se-tw-taipei101": [
+    {
+      "file": "se-tw-taipei101.webp",
+      "alt": "夕阳里的台北101和城市天际线"
+    },
+    {
+      "file": "se-tw-taipei101-02.webp",
+      "alt": "台北 · Taipei 101（图 2）"
+    }
+  ],
+  "se-tw-sunmoon": [
+    {
+      "file": "se-tw-sunmoon.webp",
+      "alt": "南投日月潭和远处的山"
+    },
+    {
+      "file": "se-tw-sunmoon-02.webp",
+      "alt": "南投 · Sun Moon Lake（图 2）"
+    },
+    {
+      "file": "se-tw-sunmoon-03.webp",
+      "alt": "南投 · Sun Moon Lake（图 3）"
+    }
+  ],
+  "se-tw-alishan": [
+    {
+      "file": "se-tw-alishan.webp",
+      "alt": "阿里山森林铁路神木车站的列车"
+    },
+    {
+      "file": "se-tw-alishan-02.webp",
+      "alt": "嘉义 · Alishan Forest Railway（图 2）"
+    }
+  ],
+  "se-jp-kiyomizu": [
+    {
+      "file": "se-jp-kiyomizu.webp",
+      "alt": "京都旅行配图 · Kiyomizu-dera"
+    },
+    {
+      "file": "se-jp-kiyomizu-02.webp",
+      "alt": "京都 · Kiyomizu-dera（图 2）"
+    },
+    {
+      "file": "se-jp-kiyomizu-03.webp",
+      "alt": "京都 · Kiyomizu-dera（图 3）"
+    }
+  ],
+  "se-jp-fushimi": [
+    {
+      "file": "se-jp-fushimi.webp",
+      "alt": "京都旅行配图 · Fushimi Inari-taisha"
+    }
+  ],
+  "se-jp-himeji": [
+    {
+      "file": "se-jp-himeji.webp",
+      "alt": "姬路旅行配图 · Himeji Castle"
+    },
+    {
+      "file": "se-jp-himeji-02.webp",
+      "alt": "姬路 · Himeji Castle（图 2）"
+    }
+  ],
+  "se-vn-trangan": [
+    {
+      "file": "se-vn-trangan.webp",
+      "alt": "宁平旅行配图 · Tràng An"
+    },
+    {
+      "file": "se-vn-trangan-02.webp",
+      "alt": "宁平 · Tràng An（图 2）"
+    },
+    {
+      "file": "se-vn-trangan-03.webp",
+      "alt": "宁平 · Tràng An（图 3）"
+    }
+  ],
+  "se-vn-hoian": [
+    {
+      "file": "se-vn-hoian.webp",
+      "alt": "越南会安古城的秋盆河滨水街区"
+    }
+  ],
+  "se-th-wat-arun": [
+    {
+      "file": "se-th-wat-arun.webp",
+      "alt": "曼谷旅行配图 · Wat Arun"
+    },
+    {
+      "file": "se-th-wat-arun-02.webp",
+      "alt": "曼谷 · Wat Arun（图 2）"
+    },
+    {
+      "file": "se-th-wat-arun-03.webp",
+      "alt": "曼谷 · Wat Arun（图 3）"
+    }
+  ],
+  "se-th-wat-muang": [
+    {
+      "file": "se-th-wat-muang.webp",
+      "alt": "泰国红统府华达庙和大佛"
+    }
+  ],
+  "se-sg-gardens": [
+    {
+      "file": "se-sg-gardens.webp",
+      "alt": "新加坡旅行配图 · Gardens by the Bay"
+    },
+    {
+      "file": "se-sg-gardens-02.webp",
+      "alt": "新加坡 · Gardens by the Bay（图 2）"
+    },
+    {
+      "file": "se-sg-gardens-03.webp",
+      "alt": "新加坡 · Gardens by the Bay（图 3）"
+    }
+  ],
+  "se-kr-gyeongbok": [
+    {
+      "file": "se-kr-gyeongbok.webp",
+      "alt": "韩国首尔景福宫勤政殿"
+    },
+    {
+      "file": "se-kr-gyeongbok-02.webp",
+      "alt": "首尔 · Gyeongbokgung（图 2）"
+    }
+  ],
+  "sw-wuhou": [
+    {
+      "file": "sw-wuhou.webp",
+      "alt": "成都旅行配图 · Wuhou Shrine, Chengdu"
+    },
+    {
+      "file": "sw-wuhou-02.webp",
+      "alt": "成都 · Wuhou Shrine, Chengdu（图 2）"
+    },
+    {
+      "file": "sw-wuhou-03.webp",
+      "alt": "成都 · Wuhou Shrine, Chengdu（图 3）"
+    }
+  ],
+  "sw-leshan": [
+    {
+      "file": "sw-leshan.webp",
+      "alt": "乐山旅行配图 · Leshan Giant Buddha"
+    }
+  ],
+  "sw-dujiangyan": [
+    {
+      "file": "sw-dujiangyan.webp",
+      "alt": "都江堰旅行配图 · Dujiangyan"
+    },
+    {
+      "file": "sw-dujiangyan-02.webp",
+      "alt": "都江堰 · Dujiangyan（图 2）"
+    }
+  ],
+  "sw-jiuzhaigou": [
+    {
+      "file": "sw-jiuzhaigou.webp",
+      "alt": "阿坝州旅行配图 · Jiuzhaigou"
+    },
+    {
+      "file": "sw-jiuzhaigou-02.webp",
+      "alt": "阿坝州 · Jiuzhaigou（图 2）"
+    }
+  ],
+  "sw-gongga": [
+    {
+      "file": "sw-gongga.webp",
+      "alt": "甘孜州旅行配图 · Mount Gongga"
+    },
+    {
+      "file": "sw-gongga-02.webp",
+      "alt": "甘孜州 · Mount Gongga（图 2）"
+    }
+  ],
+  "sw-huanglong": [
+    {
+      "file": "sw-huanglong.webp",
+      "alt": "阿坝州旅行配图 · Huanglong Scenic and Historic Interest Area"
+    }
+  ],
+  "sw-lijiang": [
+    {
+      "file": "sw-lijiang.webp",
+      "alt": "丽江旅行配图 · Old Town of Lijiang"
+    },
+    {
+      "file": "sw-lijiang-02.webp",
+      "alt": "丽江 · Old Town of Lijiang（图 2）"
+    },
+    {
+      "file": "sw-lijiang-03.webp",
+      "alt": "丽江 · Old Town of Lijiang（图 3）"
+    }
+  ],
+  "sw-erhai": [
+    {
+      "file": "sw-erhai.webp",
+      "alt": "大理 · 洱海生态廊道"
+    },
+    {
+      "file": "sw-erhai-02.webp",
+      "alt": "大理州 · Erhai Lake（图 2）"
+    }
+  ],
+  "sw-shilin": [
+    {
+      "file": "sw-shilin.webp",
+      "alt": "昆明旅行配图 · Stone Forest"
+    }
+  ],
+  "sw-hani": [
+    {
+      "file": "sw-hani.webp",
+      "alt": "红河州旅行配图 · Honghe Hani Rice Terraces"
+    }
+  ],
+  "sw-songzanlin": [
+    {
+      "file": "sw-songzanlin.webp",
+      "alt": "迪庆州旅行配图 · Ganden Sumtseling Monastery"
+    },
+    {
+      "file": "sw-songzanlin-02.webp",
+      "alt": "迪庆州 · Ganden Sumtseling Monastery（图 2）"
+    }
+  ],
+  "sw-meili": [
+    {
+      "file": "sw-meili.webp",
+      "alt": "迪庆州旅行配图 · Meili Snow Mountains"
+    }
+  ],
+  "sw-potala": [
+    {
+      "file": "sw-potala.webp",
+      "alt": "拉萨旅行配图 · Potala Palace"
+    }
+  ],
+  "sw-jokhang": [
+    {
+      "file": "sw-jokhang.webp",
+      "alt": "拉萨旅行配图 · Jokhang"
+    },
+    {
+      "file": "sw-jokhang-02.webp",
+      "alt": "拉萨 · Jokhang（图 2）"
+    },
+    {
+      "file": "sw-jokhang-03.webp",
+      "alt": "拉萨 · Jokhang（图 3）"
+    }
+  ],
+  "sw-namtso": [
+    {
+      "file": "sw-namtso.webp",
+      "alt": "拉萨旅行配图 · Namtso"
+    }
+  ],
+  "sw-yamdrok": [
+    {
+      "file": "sw-yamdrok.webp",
+      "alt": "山南旅行配图 · Yamdrok Lake"
+    }
+  ],
+  "sw-tashilhunpo": [
+    {
+      "file": "sw-tashilhunpo.webp",
+      "alt": "日喀则旅行配图 · Tashi Lhunpo Monastery"
+    },
+    {
+      "file": "sw-tashilhunpo-02.webp",
+      "alt": "日喀则 · Tashi Lhunpo Monastery（图 2）"
+    }
+  ],
+  "sw-hongya": [
+    {
+      "file": "sw-hongya.webp",
+      "alt": "重庆旅行配图 · Hongya Cave"
+    }
+  ],
+  "sw-ciqikou": [
+    {
+      "file": "sw-ciqikou.webp",
+      "alt": "重庆旅行配图 · Ciqikou, Chongqing"
+    }
+  ],
+  "sw-dazu": [
+    {
+      "file": "sw-dazu.webp",
+      "alt": "重庆旅行配图 · Dazu Rock Carvings"
+    },
+    {
+      "file": "sw-dazu-02.webp",
+      "alt": "重庆 · Dazu Rock Carvings（图 2）"
+    },
+    {
+      "file": "sw-dazu-03.webp",
+      "alt": "重庆 · Dazu Rock Carvings（图 3）"
+    }
+  ],
+  "sw-wulong": [
+    {
+      "file": "sw-wulong.webp",
+      "alt": "重庆旅行配图 · Three Natural Bridges"
+    },
+    {
+      "file": "sw-wulong-02.webp",
+      "alt": "重庆 · Three Natural Bridges（图 2）"
+    }
+  ],
+  "sw-cqtheatre": [
+    {
+      "file": "sw-cqtheatre.webp",
+      "alt": "重庆旅行配图 · Chongqing Grand Theatre"
+    }
+  ],
+  "sw-huangguoshu": [
+    {
+      "file": "sw-huangguoshu.webp",
+      "alt": "安顺旅行配图 · Huangguoshu Waterfall"
+    }
+  ],
+  "sw-fanjing": [
+    {
+      "file": "sw-fanjing.webp",
+      "alt": "铜仁旅行配图 · Fanjingshan"
+    },
+    {
+      "file": "sw-fanjing-02.webp",
+      "alt": "铜仁 · Fanjingshan（图 2）"
+    },
+    {
+      "file": "sw-fanjing-03.webp",
+      "alt": "铜仁 · Fanjingshan（图 3）"
+    }
+  ],
+  "sw-xijiang": [
+    {
+      "file": "sw-xijiang.webp",
+      "alt": "黔东南州旅行配图 · Xijiang, Guizhou"
+    }
+  ],
+  "sw-zhenyuan": [
+    {
+      "file": "sw-zhenyuan.webp",
+      "alt": "黔东南州旅行配图 · Zhenyuan County, Guizhou"
+    }
+  ],
+  "sw-zhijin": [
+    {
+      "file": "sw-zhijin.webp",
+      "alt": "毕节旅行配图 · Zhijin Cave"
+    },
+    {
+      "file": "sw-zhijin-02.webp",
+      "alt": "毕节 · Zhijin Cave（图 2）"
+    },
+    {
+      "file": "sw-zhijin-03.webp",
+      "alt": "毕节 · Zhijin Cave（图 3）"
+    }
+  ],
+  "sw-terracotta": [
+    {
+      "file": "sw-terracotta.webp",
+      "alt": "西安旅行配图 · Terracotta Army"
+    }
+  ],
+  "sw-xianwall": [
+    {
+      "file": "sw-xianwall.webp",
+      "alt": "西安旅行配图 · Fortifications of Xi'an"
+    },
+    {
+      "file": "sw-xianwall-02.webp",
+      "alt": "西安 · Fortifications of Xi'an（图 2）"
+    }
+  ],
+  "sw-huashan": [
+    {
+      "file": "sw-huashan.webp",
+      "alt": "渭南旅行配图 · Mount Hua"
+    },
+    {
+      "file": "sw-huashan-02.webp",
+      "alt": "渭南 · Mount Hua（图 2）"
+    },
+    {
+      "file": "sw-huashan-03.webp",
+      "alt": "渭南 · Mount Hua（图 3）"
+    }
+  ],
+  "sw-wildgoose": [
+    {
+      "file": "sw-wildgoose.webp",
+      "alt": "西安旅行配图 · Giant Wild Goose Pagoda"
+    },
+    {
+      "file": "sw-wildgoose-02.webp",
+      "alt": "西安 · Giant Wild Goose Pagoda（图 2）"
+    },
+    {
+      "file": "sw-wildgoose-03.webp",
+      "alt": "西安 · Giant Wild Goose Pagoda（图 3）"
+    }
+  ],
+  "sw-famen": [
+    {
+      "file": "sw-famen.webp",
+      "alt": "宝鸡旅行配图 · Famen Temple"
+    }
+  ],
+  "sw-mogao": [
+    {
+      "file": "sw-mogao.webp",
+      "alt": "敦煌旅行配图 · Mogao Caves"
+    },
+    {
+      "file": "sw-mogao-02.webp",
+      "alt": "敦煌 · Mogao Caves（图 2）"
+    }
+  ],
+  "sw-crescent": [
+    {
+      "file": "sw-crescent.webp",
+      "alt": "敦煌旅行配图 · Crescent Lake (Dunhuang)"
+    },
+    {
+      "file": "sw-crescent-02.webp",
+      "alt": "敦煌 · Crescent Lake（图 2）"
+    }
+  ],
+  "sw-danxia": [
+    {
+      "file": "sw-danxia.webp",
+      "alt": "张掖旅行配图 · Zhangye National Geopark"
+    },
+    {
+      "file": "sw-danxia-02.webp",
+      "alt": "张掖 · Zhangye National Geopark（图 2）"
+    }
+  ],
+  "sw-labrang": [
+    {
+      "file": "sw-labrang.webp",
+      "alt": "甘南州旅行配图 · Labrang Monastery"
+    }
+  ],
+  "sw-jiayu": [
+    {
+      "file": "sw-jiayu.webp",
+      "alt": "嘉峪关旅行配图 · Jiayu Pass"
+    },
+    {
+      "file": "sw-jiayu-02.webp",
+      "alt": "嘉峪关 · Jiayu Pass（图 2）"
+    }
+  ],
+  "sw-xixia": [
+    {
+      "file": "sw-xixia.webp",
+      "alt": "银川旅行配图 · Western Xia mausoleums"
+    }
+  ],
+  "sw-shapotou": [
+    {
+      "file": "sw-shapotou.webp",
+      "alt": "中卫旅行配图 · Shapotou, Zhongwei"
+    }
+  ],
+  "sw-helan": [
+    {
+      "file": "sw-helan.webp",
+      "alt": "银川旅行配图 · Helan Mountains"
+    },
+    {
+      "file": "sw-helan-02.webp",
+      "alt": "银川 · Helan Mountains（图 2）"
+    }
+  ],
+  "sw-qinghai-lake": [
+    {
+      "file": "sw-qinghai-lake.webp",
+      "alt": "青海湖二郎剑景区湖岸与水面"
+    }
+  ],
+  "sw-kumbum": [
+    {
+      "file": "sw-kumbum.webp",
+      "alt": "青海塔尔寺建筑"
+    },
+    {
+      "file": "sw-kumbum-02.webp",
+      "alt": "西宁 · Kumbum Monastery（图 2）"
+    },
+    {
+      "file": "sw-kumbum-03.webp",
+      "alt": "西宁 · Kumbum Monastery（图 3）"
+    }
+  ],
+  "sw-chaka": [
+    {
+      "file": "sw-chaka.webp",
+      "alt": "海西州旅行配图 · Chaka Salt Lake"
+    }
+  ],
+  "sw-dongguan": [
+    {
+      "file": "sw-dongguan.webp",
+      "alt": "西宁旅行配图 · Dongguan Mosque"
+    },
+    {
+      "file": "sw-dongguan-02.webp",
+      "alt": "西宁 · Dongguan Mosque（图 2）"
+    },
+    {
+      "file": "sw-dongguan-03.webp",
+      "alt": "西宁 · Dongguan Mosque（图 3）"
+    }
+  ],
+  "sw-qilian": [
+    {
+      "file": "sw-qilian.webp",
+      "alt": "海北州旅行配图 · Qilian Mountains"
+    }
+  ],
+  "sw-kanas": [
+    {
+      "file": "sw-kanas.webp",
+      "alt": "阿勒泰地区旅行配图 · Kanas Lake"
+    },
+    {
+      "file": "sw-kanas-02.webp",
+      "alt": "阿勒泰地区 · Kanas Lake（图 2）"
+    }
+  ],
+  "sw-sayram": [
+    {
+      "file": "sw-sayram.webp",
+      "alt": "博尔塔拉州旅行配图 · Sayram Lake"
+    }
+  ],
+  "sw-flaming": [
+    {
+      "file": "sw-flaming.webp",
+      "alt": "吐鲁番旅行配图 · Flaming Mountains"
+    },
+    {
+      "file": "sw-flaming-02.webp",
+      "alt": "吐鲁番 · Flaming Mountains（图 2）"
+    }
+  ],
+  "sw-idkah": [
+    {
+      "file": "sw-idkah.webp",
+      "alt": "喀什旅行配图 · Id Kah Mosque"
+    }
+  ],
+  "sw-tianchi": [
+    {
+      "file": "sw-tianchi.webp",
+      "alt": "昌吉州旅行配图 · Heavenly Lake of Tian Shan"
+    },
+    {
+      "file": "sw-tianchi-02.webp",
+      "alt": "昌吉州 · Heavenly Lake of Tian Shan（图 2）"
+    },
+    {
+      "file": "sw-tianchi-03.webp",
+      "alt": "昌吉州 · Heavenly Lake of Tian Shan（图 3）"
+    }
+  ],
+  "wr-rio": [
+    {
+      "file": "wr-rio.webp",
+      "alt": "巴西里约热内卢，云雾中的基督像"
+    },
+    {
+      "file": "wr-rio-02.webp",
+      "alt": "里约热内卢 · Christ the Redeemer（图 2）"
+    }
+  ],
+  "wr-meteora": [
+    {
+      "file": "wr-meteora.webp",
+      "alt": "希腊梅黛奥拉，岩柱高处的鲁萨努修道院"
+    }
+  ],
+  "wr-bolhao": [
+    {
+      "file": "wr-bolhao.webp",
+      "alt": "葡萄牙波尔图，博良市场"
+    }
+  ],
+  "wr-avala": [
+    {
+      "file": "wr-avala.webp",
+      "alt": "塞尔维亚阿瓦拉山，无名英雄纪念碑"
+    },
+    {
+      "file": "wr-avala-02.webp",
+      "alt": "贝尔格莱德 · Monument to the Unknown Hero（图 2）"
+    },
+    {
+      "file": "wr-avala-03.webp",
+      "alt": "贝尔格莱德 · Monument to the Unknown Hero（图 3）"
+    }
+  ],
+  "wr-hampi": [
+    {
+      "file": "wr-hampi.webp",
+      "alt": "印度亨比，维塔拉神庙遗址"
+    }
+  ],
+  "wr-rhodes": [
+    {
+      "file": "wr-rhodes.webp",
+      "alt": "希腊罗德岛中世纪老城的骑士街"
+    }
+  ],
+  "wr-hassan": [
+    {
+      "file": "wr-hassan.webp",
+      "alt": "摩洛哥拉巴特，哈桑塔广场和石柱"
+    },
+    {
+      "file": "wr-hassan-03.webp",
+      "alt": "拉巴特 · Hassan Tower（图 2）"
+    }
+  ],
+  "wr-mont": [
+    {
+      "file": "wr-mont.webp",
+      "alt": "圣米歇尔山旅行配图 · Mont-Saint-Michel"
+    }
+  ],
+  "wr-etretat": [
+    {
+      "file": "wr-etretat.webp",
+      "alt": "埃特勒塔旅行配图 · Étretat"
+    }
+  ],
+  "wr-alhambra": [
+    {
+      "file": "wr-alhambra.webp",
+      "alt": "格拉纳达旅行配图 · Alhambra"
+    },
+    {
+      "file": "wr-alhambra-02.webp",
+      "alt": "格拉纳达 · Alhambra（图 2）"
+    },
+    {
+      "file": "wr-alhambra-03.webp",
+      "alt": "格拉纳达 · Alhambra（图 3）"
+    }
+  ],
+  "wr-sevilla": [
+    {
+      "file": "wr-sevilla.webp",
+      "alt": "塞维利亚旅行配图 · Plaza de España, Seville"
+    }
+  ],
+  "wr-cinque": [
+    {
+      "file": "wr-cinque.webp",
+      "alt": "拉斯佩齐亚旅行配图 · Cinque Terre"
+    }
+  ],
+  "wr-matera": [
+    {
+      "file": "wr-matera.webp",
+      "alt": "马泰拉旅行配图 · Matera"
+    },
+    {
+      "file": "wr-matera-02.webp",
+      "alt": "马泰拉 · Matera（图 2）"
+    },
+    {
+      "file": "wr-matera-03.webp",
+      "alt": "马泰拉 · Matera（图 3）"
+    }
+  ],
+  "wr-hallstatt": [
+    {
+      "file": "wr-hallstatt.webp",
+      "alt": "哈尔施塔特旅行配图 · Hallstatt"
+    }
+  ],
+  "wr-bled": [
+    {
+      "file": "wr-bled.webp",
+      "alt": "布莱德旅行配图 · Lake Bled"
+    },
+    {
+      "file": "wr-bled-02.webp",
+      "alt": "布莱德 · Lake Bled（图 2）"
+    }
+  ],
+  "wr-dubrovnik": [
+    {
+      "file": "wr-dubrovnik.webp",
+      "alt": "杜布罗夫尼克旅行配图 · Dubrovnik"
+    },
+    {
+      "file": "wr-dubrovnik-02.webp",
+      "alt": "杜布罗夫尼克 · Dubrovnik（图 2）"
+    },
+    {
+      "file": "wr-dubrovnik-03.webp",
+      "alt": "杜布罗夫尼克 · Dubrovnik（图 3）"
+    }
+  ],
+  "wr-prague": [
+    {
+      "file": "wr-prague.webp",
+      "alt": "布拉格查理大桥和伏尔塔瓦河"
+    }
+  ],
+  "wr-bruges": [
+    {
+      "file": "wr-bruges.webp",
+      "alt": "布鲁日旅行配图 · Bruges"
+    }
+  ],
+  "wr-causeway": [
+    {
+      "file": "wr-causeway.webp",
+      "alt": "布什米尔斯旅行配图 · Giant's Causeway"
+    },
+    {
+      "file": "wr-causeway-02.webp",
+      "alt": "布什米尔斯 · Giant's Causeway（图 2）"
+    }
+  ],
+  "wr-lofoten": [
+    {
+      "file": "wr-lofoten.webp",
+      "alt": "雷讷旅行配图 · Lofoten"
+    }
+  ],
+  "wr-kirkjufell": [
+    {
+      "file": "wr-kirkjufell.webp",
+      "alt": "格伦达菲厄泽旅行配图 · Kirkjufell"
+    },
+    {
+      "file": "wr-kirkjufell-02.webp",
+      "alt": "格伦达菲厄泽 · Kirkjufell（图 2）"
+    }
+  ],
+  "wr-dolomites": [
+    {
+      "file": "wr-dolomites.webp",
+      "alt": "科尔蒂纳丹佩佐旅行配图 · Dolomites"
+    },
+    {
+      "file": "wr-dolomites-02.webp",
+      "alt": "科尔蒂纳丹佩佐 · Dolomites（图 2）"
+    },
+    {
+      "file": "wr-dolomites-03.webp",
+      "alt": "科尔蒂纳丹佩佐 · Dolomites（图 3）"
+    }
+  ],
+  "wr-antelope": [
+    {
+      "file": "wr-antelope.webp",
+      "alt": "佩吉旅行配图 · Antelope Canyon"
+    }
+  ],
+  "wr-monument": [
+    {
+      "file": "wr-monument.webp",
+      "alt": "凯恩塔旅行配图 · Monument Valley"
+    },
+    {
+      "file": "wr-monument-02.webp",
+      "alt": "凯恩塔 · Monument Valley（图 2）"
+    }
+  ],
+  "wr-yosemite": [
+    {
+      "file": "wr-yosemite.webp",
+      "alt": "优胜美地谷旅行配图 · Yosemite Valley"
+    },
+    {
+      "file": "wr-yosemite-02.webp",
+      "alt": "优胜美地谷 · Yosemite Valley（图 2）"
+    }
+  ],
+  "wr-moraine": [
+    {
+      "file": "wr-moraine.webp",
+      "alt": "路易斯湖旅行配图 · Moraine Lake"
+    }
+  ],
+  "wr-quebec": [
+    {
+      "file": "wr-quebec.webp",
+      "alt": "魁北克城旅行配图 · Old Quebec"
+    },
+    {
+      "file": "wr-quebec-02.webp",
+      "alt": "魁北克城 · Old Quebec（图 2）"
+    }
+  ],
+  "wr-chichen": [
+    {
+      "file": "wr-chichen.webp",
+      "alt": "巴利亚多利德旅行配图 · Chichen Itza"
+    },
+    {
+      "file": "wr-chichen-02.webp",
+      "alt": "巴利亚多利德 · Chichen Itza（图 2）"
+    },
+    {
+      "file": "wr-chichen-03.webp",
+      "alt": "巴利亚多利德 · Chichen Itza（图 3）"
+    }
+  ],
+  "wr-guanajuato": [
+    {
+      "file": "wr-guanajuato.webp",
+      "alt": "瓜纳华托旅行配图 · Guanajuato (city)"
+    }
+  ],
+  "wr-machu": [
+    {
+      "file": "wr-machu.webp",
+      "alt": "热水镇旅行配图 · Machu Picchu"
+    }
+  ],
+  "wr-uyuni": [
+    {
+      "file": "wr-uyuni.webp",
+      "alt": "玻利维亚乌尤尼盐沼的开阔盐地"
+    },
+    {
+      "file": "wr-uyuni-02.webp",
+      "alt": "乌尤尼 · Salar de Uyuni（图 2）"
+    },
+    {
+      "file": "wr-uyuni-03.webp",
+      "alt": "乌尤尼 · Salar de Uyuni（图 3）"
+    }
+  ],
+  "wr-paine": [
+    {
+      "file": "wr-paine.webp",
+      "alt": "智利百内国家公园的角峰与佩奥埃湖"
+    }
+  ],
+  "wr-iguazu": [
+    {
+      "file": "wr-iguazu.webp",
+      "alt": "伊瓜苏港旅行配图 · Iguazu Falls"
+    },
+    {
+      "file": "wr-iguazu-02.webp",
+      "alt": "伊瓜苏港 · Iguazu Falls（图 2）"
+    }
+  ],
+  "wr-cartagena": [
+    {
+      "file": "wr-cartagena.webp",
+      "alt": "卡塔赫纳旅行配图 · Cartagena, Colombia"
+    },
+    {
+      "file": "wr-cartagena-02.webp",
+      "alt": "卡塔赫纳 · Cartagena, Colombia（图 2）"
+    }
+  ],
+  "wr-sossus": [
+    {
+      "file": "wr-sossus.webp",
+      "alt": "纳米比亚索苏斯弗雷的红色沙丘"
+    }
+  ],
+  "wr-ait": [
+    {
+      "file": "wr-ait.webp",
+      "alt": "阿伊特本哈杜旅行配图 · Aït Benhaddou"
+    }
+  ],
+  "wr-lalibela": [
+    {
+      "file": "wr-lalibela.webp",
+      "alt": "拉利贝拉旅行配图 · Lalibela"
+    },
+    {
+      "file": "wr-lalibela-02.webp",
+      "alt": "拉利贝拉 · Lalibela（图 2）"
+    },
+    {
+      "file": "wr-lalibela-03.webp",
+      "alt": "拉利贝拉 · Lalibela（图 3）"
+    }
+  ],
+  "wr-giza": [
+    {
+      "file": "wr-giza.webp",
+      "alt": "吉萨旅行配图 · Giza pyramid complex"
+    }
+  ],
+  "wr-boulders": [
+    {
+      "file": "wr-boulders.webp",
+      "alt": "西蒙镇旅行配图 · Boulders Beach"
+    }
+  ],
+  "wr-victoria": [
+    {
+      "file": "wr-victoria.webp",
+      "alt": "维多利亚瀑布城旅行配图 · Victoria Falls"
+    },
+    {
+      "file": "wr-victoria-02.webp",
+      "alt": "维多利亚瀑布城 · Victoria Falls（图 2）"
+    }
+  ],
+  "wr-milford": [
+    {
+      "file": "wr-milford.webp",
+      "alt": "蒂阿瑙旅行配图 · Milford Sound"
+    }
+  ],
+  "wr-tekapo": [
+    {
+      "file": "wr-tekapo.webp",
+      "alt": "特卡波旅行配图 · Lake Tekapo"
+    }
+  ],
+  "wr-uluru": [
+    {
+      "file": "wr-uluru.webp",
+      "alt": "尤拉拉旅行配图 · Uluru"
+    },
+    {
+      "file": "wr-uluru-02.webp",
+      "alt": "尤拉拉 · Uluru（图 2）"
+    }
+  ],
+  "wr-oceanroad": [
+    {
+      "file": "wr-oceanroad.webp",
+      "alt": "澳大利亚大洋路十二门徒海崖"
+    }
+  ],
+  "wr-sydney": [
+    {
+      "file": "wr-sydney.webp",
+      "alt": "悉尼旅行配图 · Sydney Opera House"
+    },
+    {
+      "file": "wr-sydney-02.webp",
+      "alt": "悉尼 · Sydney Opera House（图 2）"
+    }
+  ],
+  "wr-taj": [
+    {
+      "file": "wr-taj.webp",
+      "alt": "阿格拉旅行配图 · Taj Mahal"
+    },
+    {
+      "file": "wr-taj-02.webp",
+      "alt": "阿格拉 · Taj Mahal（图 2）"
+    }
+  ],
+  "wr-amber": [
+    {
+      "file": "wr-amber.webp",
+      "alt": "斋普尔旅行配图 · Amber Fort"
+    }
+  ],
+  "wr-sigiriya": [
+    {
+      "file": "wr-sigiriya.webp",
+      "alt": "锡吉里耶旅行配图 · Sigiriya"
+    },
+    {
+      "file": "wr-sigiriya-02.webp",
+      "alt": "锡吉里耶 · Sigiriya（图 2）"
+    }
+  ],
+  "wr-boudha": [
+    {
+      "file": "wr-boudha.webp",
+      "alt": "加德满都旅行配图 · Boudhanath"
+    },
+    {
+      "file": "wr-boudha-02.webp",
+      "alt": "加德满都 · Boudhanath（图 2）"
+    },
+    {
+      "file": "wr-boudha-03.webp",
+      "alt": "加德满都 · Boudhanath（图 3）"
+    }
+  ],
+  "wr-punakha": [
+    {
+      "file": "wr-punakha.webp",
+      "alt": "普那卡旅行配图 · Punakha Dzong"
+    },
+    {
+      "file": "wr-punakha-02.webp",
+      "alt": "普那卡 · Punakha Dzong（图 2）"
+    },
+    {
+      "file": "wr-punakha-03.webp",
+      "alt": "普那卡 · Punakha Dzong（图 3）"
+    }
+  ]
+}

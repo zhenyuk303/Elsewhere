@@ -157,6 +157,11 @@ export function FootprintEditor({ photo, anchor = null, onSave, onDismiss, onDel
       return
     }
     const photoDate = date.trim()
+    if (dateInput.current?.validity.badInput) {
+      setDateInvalid(true)
+      dateInput.current.focus()
+      return
+    }
     if (photoDate) {
       const parsed = new Date(photoDate)
       if (!/^\d{4}-\d{2}-\d{2}$/.test(photoDate) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== photoDate) {
@@ -227,11 +232,15 @@ export function FootprintEditor({ photo, anchor = null, onSave, onDismiss, onDel
               </label>
               <label className="fp-editor-field">
                 Photo date
-                <input ref={dateInput} value={date} maxLength={10} placeholder="YYYY-MM-DD"
+                <input ref={dateInput} type="date" value={date} max="9999-12-31"
                   aria-invalid={dateInvalid} aria-describedby={dateInvalid ? 'fp-date-error' : undefined}
+                  onClick={event => {
+                    try { event.currentTarget.showPicker?.() }
+                    catch { /* The native date control remains available when explicit opening is unsupported. */ }
+                  }}
                   onChange={event => { setDate(event.target.value); setDateInvalid(false) }} />
               </label>
-              {dateInvalid && <p className="fp-field-message" role="alert" id="fp-date-error">Enter a valid date in YYYY-MM-DD format.</p>}
+              {dateInvalid && <p className="fp-field-message" role="alert" id="fp-date-error">Choose a valid photo date.</p>}
             </div>
 
             <label className="fp-editor-field" htmlFor="fp-note">

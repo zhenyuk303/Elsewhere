@@ -1,35 +1,52 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuidesPage } from './GuidesPage'
-import type { Guide, GuideDraft } from './guidesData'
+import { sampleGuides, type GuideDraft } from './guidesData'
 
-vi.mock('./guidesData', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./guidesData')>()
-  const guidesByOwner = new Map<number, Map<string, Guide>>()
+it('staggers card entrances within the shared delay cap and honors reduced motion', () => {
+  const cancel = vi.fn()
+  const animate = vi.fn((_frames: Keyframe[], _timing: KeyframeAnimationOptions) => ({ cancel }))
+  const grid = document.createElement('ul')
+  const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+  vi.stubGlobal('matchMedia', vi.fn(() => media))
 
-  return {
-    ...actual,
-    guideRepository: {
-      async list(ownerId: number) {
-        return [...(guidesByOwner.get(ownerId)?.values() ?? []), ...actual.sampleGuides]
-      },
-      async save(ownerId: number, draft: GuideDraft, id?: string) {
-        const guides = guidesByOwner.get(ownerId) ?? new Map<string, Guide>()
-        const guide = { ...draft, id: id ?? `guide-${guides.size + 1}` }
-        guides.set(guide.id, guide)
-        guidesByOwner.set(ownerId, guides)
-        return guide
-      },
-    },
+  for (let index = 0; index < 10; index++) {
+    const card = document.createElement('li')
+    Object.defineProperty(card, 'animate', { value: animate })
+    grid.append(card)
+  }
+
+  try {
+    const cleanup = animateCardEntrance(grid)
+    const timings = animate.mock.calls.map(([, timing]) => timing)
+    expect(timings).toHaveLength(10)
+    expect(timings[0]).toMatchObject({ delay: 0, duration: 360 })
+    expect(timings[1].delay).toBeCloseTo(480 / 9)
+    expect(timings.at(-1)?.delay).toBeCloseTo(480)
+    cleanup?.()
+    expect(cancel).toHaveBeenCalledTimes(10)
+    expect(media.removeEventListener).toHaveBeenCalledWith('change', media.addEventListener.mock.calls[0][1])
+
+    media.matches = true
+    expect(animateCardEntrance(grid)).toBeUndefined()
+    expect(animate).toHaveBeenCalledTimes(10)
+  } finally {
+    vi.unstubAllGlobals()
   }
 })
 
 it('keeps an unfinished guide in drafts until its itinerary is ready to publish', async () => {
   const title = 'A morning walk above the city'
   const publishedCard = `Read guide: ${title}`
-  render(<GuidesPage ownerId={1} />)
+  const repository = {
+    list: vi.fn(async (_ownerId: number) => sampleGuides),
+    save: vi.fn(async (_ownerId: number, draft: GuideDraft, id = 'saved-guide') => ({ ...draft, id })),
+  }
+  render(<GuidesPage ownerId={1} repository={repository} />)
 
   const addGuide = screen.getByRole('button', { name: 'Add guide' })
   await waitFor(() => expect(addGuide).toBeEnabled())
+  expect(repository.list).toHaveBeenCalledWith(1)
   fireEvent.click(addGuide)
 
   const editor = within(screen.getByRole('dialog', { name: 'Add a guide' }))
@@ -66,6 +83,8 @@ it('keeps an unfinished guide in drafts until its itinerary is ready to publish'
   })
 
   expect(await screen.findByRole('button', { name: publishedCard })).toHaveAttribute('aria-pressed', 'true')
+  expect(repository.save).toHaveBeenNthCalledWith(1, 1, expect.objectContaining({ status: 'draft' }), undefined)
+  expect(repository.save).toHaveBeenNthCalledWith(2, 1, expect.objectContaining({ status: 'published' }), 'saved-guide')
   expect(screen.queryByRole('button', { name: 'Drafts (1)' })).not.toBeInTheDocument()
   const reader = within(screen.getByRole('region', { name: 'Guide details' }))
   const itinerary = within(reader.getByRole('region', { name: 'Itinerary' }))

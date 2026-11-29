@@ -32,7 +32,23 @@ export type FootprintsRepository = {
 const localPhotoEndpoint = '/api/local-footprints'
 type LocalPhotoLoader = (ownerId: number) => Promise<string[] | undefined>
 
-async function fetchLocalPhotoFiles(ownerId: number): Promise<string[] | undefined> {
+const seedImages = new Map(travelSlides.map(slide => {
+  const asset = slide.src.split('/').at(-1)!
+  const file = decodeURIComponent(asset).replace(/\.webp$/, '.jpg')
+  const localSrc = `${localPhotoEndpoint}/${encodeURIComponent(file)}`
+  return [slide.location, {
+    file,
+    bundled: { src: slide.src, thumbnailSrc: `${import.meta.env.BASE_URL}images/footprint-thumbs/${asset}` },
+    local: { src: localSrc, thumbnailSrc: `${localSrc}?thumb` },
+  }]
+}))
+
+export function footprintSeedImage(ownerId: number, id: string) {
+  const prefix = `seed:${ownerId}:`
+  return id.startsWith(prefix) ? seedImages.get(id.slice(prefix.length)) : undefined
+}
+
+export async function fetchLocalPhotoFiles(ownerId: number): Promise<string[] | undefined> {
   if (!import.meta.env.DEV || import.meta.env.MODE === 'test') return
   try {
     const response = await fetch(localPhotoEndpoint)
@@ -45,14 +61,11 @@ async function fetchLocalPhotoFiles(ownerId: number): Promise<string[] | undefin
 }
 
 function seeds(ownerId: number): Footprint[] {
-  return travelSlides.map(slide => ({
-    id: `seed:${ownerId}:${slide.location}`,
+  return Array.from(seedImages, ([province, seed]) => ({
+    id: `seed:${ownerId}:${province}`,
     ownerId,
-    image: {
-      src: slide.src,
-      thumbnailSrc: `${import.meta.env.BASE_URL}images/footprint-thumbs/${slide.src.split('/').at(-1)}`,
-    },
-    province: slide.location,
+    image: seed.bundled,
+    province,
     city: '', date: '', note: '', themes: [],
   }))
 }
@@ -76,10 +89,8 @@ export function createDemoRepository(storage?: Storage, loadLocalFiles?: LocalPh
       const files = new Set(localFiles)
       photos.clear()
       for (const photo of bundled.values()) {
-        const file = decodeURIComponent(photo.image.src.split('/').at(-1)!).replace(/\.webp$/, '.jpg')
-        if (!files.has(file)) continue
-        const src = `${localPhotoEndpoint}/${encodeURIComponent(file)}`
-        photos.set(photo.id, { ...photo, image: { src, thumbnailSrc: `${src}?thumb` } })
+        const seed = seedImages.get(photo.province)!
+        if (files.has(seed.file)) photos.set(photo.id, { ...photo, image: seed.local })
       }
     }
     for (const photo of overrides) {

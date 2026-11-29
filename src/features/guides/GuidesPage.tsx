@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuideEditor } from './GuideEditor'
-import { guideCover, guideProvinces, guideRepository, sampleGuides, type Guide, type GuideDay, type GuideDraft } from './guidesData'
+import { GuideItinerary } from './GuideItinerary'
+import { guideCover, guideProvinces, guideRepository, sampleGuides, type Guide, type GuideDraft, type GuideRepository } from './guidesData'
 import './guides.css'
 
 function matchesGuide(guide: Guide, province: string, query: string) {
@@ -9,36 +11,7 @@ function matchesGuide(guide: Guide, province: string, query: string) {
   return query.trim().normalize('NFKC').toLowerCase().split(/\s+/).every(word => text.includes(word))
 }
 
-function GuideItinerary({ days, generated }: { days: GuideDay[]; generated: boolean }) {
-  return (
-    <section className="guides-itinerary" aria-labelledby="guide-itinerary-title">
-      <h3 id="guide-itinerary-title">{generated ? 'Generated itinerary' : 'Itinerary'}</h3>
-      {days.map((day, index) => (
-        <section className="guides-day" key={day.id}>
-          <h4>Day {index + 1}</h4>
-          <ol>
-            {day.stops.map(stop => (
-              <li key={stop.id}>
-                <div className="guides-stop-heading">
-                  <h5>{stop.place}</h5>
-                  <span><time dateTime={stop.start}>{stop.start}</time>–<time dateTime={stop.end}>{stop.end}</time></span>
-                </div>
-                {stop.notes && <p>{stop.notes}</p>}
-                {stop.tips && <p><strong>Tips </strong>{stop.tips}</p>}
-                {stop.photos.map((src, photoIndex) => (
-                  <img key={photoIndex} className="guides-detail-photo" src={src}
-                    alt={`Photo ${photoIndex + 1} from ${stop.place}`} loading="lazy" decoding="async" />
-                ))}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
-    </section>
-  )
-}
-
-export function GuidesPage({ ownerId }: { ownerId: number }) {
+export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId: number; repository?: GuideRepository }) {
   const [guides, setGuides] = useState(sampleGuides)
   const [province, setProvince] = useState('')
   const [query, setQuery] = useState('')
@@ -59,7 +32,7 @@ export function GuidesPage({ ownerId }: { ownerId: number }) {
 
   useEffect(() => {
     let active = true
-    guideRepository.list(ownerId).then(records => {
+    repository.list(ownerId).then(records => {
       if (active) setGuides(records)
     }).catch(() => {
       if (active) setNotice('Saved guides could not be loaded. You can still browse the examples.')
@@ -67,32 +40,10 @@ export function GuidesPage({ ownerId }: { ownerId: number }) {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [ownerId])
+  }, [ownerId, repository])
 
   useLayoutEffect(() => {
-    if (loading || !guideGrid.current) return
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (reducedMotion?.matches) return
-
-    const cards = Array.from(guideGrid.current.children)
-    const stagger = Math.min(65, 480 / Math.max(1, cards.length - 1))
-    const animations = cards.map((card, index) => card.animate?.([
-      { opacity: 0, transform: 'translateY(16px) scale(.965)' },
-      { opacity: 1, transform: 'translateY(-2px) scale(1.008)', offset: .78 },
-      { opacity: 1, transform: 'translateY(0) scale(1)' },
-    ], {
-      delay: index * stagger,
-      duration: 360,
-      easing: 'cubic-bezier(.2,.7,.2,1)',
-      fill: 'backwards',
-    }))
-
-    const cancel = () => animations.forEach(animation => animation?.cancel())
-    reducedMotion?.addEventListener?.('change', cancel)
-    return () => {
-      reducedMotion?.removeEventListener?.('change', cancel)
-      cancel()
-    }
+    if (!loading) return animateCardEntrance(guideGrid.current)
   }, [loading])
 
   const drafts = guides.filter(guide => guide.status === 'draft')
@@ -123,7 +74,7 @@ export function GuidesPage({ ownerId }: { ownerId: number }) {
   async function saveGuide(draft: GuideDraft) {
     const existing = editor?.guide
     const existingId = existing?.id
-    const saved = await guideRepository.save(ownerId, draft, existingId)
+    const saved = await repository.save(ownerId, draft, existingId)
     return () => {
       setGuides(current => existingId
         ? current.map(guide => guide.id === existingId ? saved : guide)
@@ -165,7 +116,7 @@ export function GuidesPage({ ownerId }: { ownerId: number }) {
             <input type="search" placeholder="Search guides" value={query}
               onChange={event => setQuery(event.target.value)} />
           </label>
-          <button type="button" className="guides-assistant" disabled>AI assistant</button>
+          <button type="button" className="guides-assistant" title="AI assistant requires a backend connection" disabled>AI assistant</button>
         </div>
         <button type="button" className="guides-add" ref={addGuide} disabled={loading} onClick={event => {
           setEditor({ anchor: event.currentTarget })

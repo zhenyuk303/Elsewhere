@@ -1,5 +1,5 @@
 import { prepareImage } from './FootprintEditor'
-import type { Footprint, FootprintsRepository, PhotoDraft, PhotoUpload } from './footprintsData'
+import { fetchLocalPhotoFiles, footprintSeedImage, type Footprint, type FootprintsRepository, type PhotoDraft, type PhotoUpload } from './footprintsData'
 
 class FootprintRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
@@ -136,11 +136,25 @@ async function migrateBrowserPhotos(ownerId: number) {
 export const serverFootprints: FootprintsRepository = {
   async list(ownerId) {
     await migrateBrowserPhotos(ownerId)
-    return request<Footprint[]>()
+    const [records, files] = await Promise.all([request<Footprint[]>(), fetchLocalPhotoFiles(ownerId)])
+    if (!files?.length) return records
+    const available = new Set(files)
+    return records.map(record => {
+      if (record.ownerId !== ownerId) return record
+      const seed = footprintSeedImage(ownerId, record.id)
+      return seed && available.has(seed.file) && record.image.src === seed.bundled.src
+        ? { ...record, image: seed.local }
+        : record
+    })
   },
-  async save(_ownerId, draft, id, upload) {
+  async save(ownerId, draft, id, upload) {
     if (!id && upload) return saveFramed(draft, upload)
-    return request<Footprint>(id ? `/${encodeURIComponent(id)}` : '', id ? 'PUT' : 'POST', draft)
+    const seed = id ? footprintSeedImage(ownerId, id) : undefined
+    // The private folder is a preview source. Saving metadata keeps the server image reference valid.
+    const localSeed = seed?.local.src === draft.image.src ? seed : undefined
+    const record = await request<Footprint>(id ? `/${encodeURIComponent(id)}` : '', id ? 'PUT' : 'POST',
+      localSeed ? { ...draft, image: localSeed.bundled } : draft)
+    return localSeed && record.image.src === localSeed.bundled.src ? { ...record, image: localSeed.local } : record
   },
   async remove(_ownerId, id) {
     await request(`/${encodeURIComponent(id)}`, 'DELETE')

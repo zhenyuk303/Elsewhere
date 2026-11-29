@@ -32,6 +32,16 @@ export type GuideDraft = {
 
 export type Guide = GuideDraft & { id: string }
 
+export interface GuideRepository {
+  list(ownerId: number): Promise<Guide[]>
+  save(ownerId: number, draft: GuideDraft, guideId?: string): Promise<Guide>
+}
+
+// Reserved for the disabled AI assistant entry point.
+export interface GuideAssistant {
+  ask(ownerId: number, question: string): Promise<{ answer: string }>
+}
+
 const provinceImages = new Map(travelSlides.map(slide => [slide.location, slide.src]))
 export const guideProvinces = [...provinceImages.keys()].sort()
 
@@ -154,7 +164,7 @@ function openGuideDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export const guideRepository = {
+export const guideRepository: GuideRepository = {
   async list(ownerId: number): Promise<Guide[]> {
     const database = await openGuideDatabase()
     try {

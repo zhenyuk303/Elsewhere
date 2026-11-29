@@ -1,7 +1,6 @@
 import { travelSlides } from '../carousel/carouselData'
-import { serverFootprints } from '../footprints/footprintsApi'
-import type { Footprint } from '../footprints/footprintsData'
-import { guideCover, guideRepository, type Guide } from '../guides/guidesData'
+import { createDemoRepository, footprintSeedImage, type Footprint } from '../footprints/footprintsData'
+import { guideCover, guideRepository, type Guide, type GuideDay } from '../guides/guidesData'
 
 export type CommunityPhoto = { src: string; alt: string; thumbnailSrc?: string }
 
@@ -13,6 +12,8 @@ export type CommunityAttachment = {
   city: string
   province: string
   photos: CommunityPhoto[]
+  itinerary?: GuideDay[]
+  itinerarySource?: Guide['itinerarySource']
 }
 
 export type CommunityDraftFields = {
@@ -31,6 +32,7 @@ export type CommunityPost = CommunityDraftFields & {
   author: string
   publishedAt: string
   likeCount: number
+  editorial?: { subject: string }
 }
 
 export type CommunityLibrary = {
@@ -39,8 +41,28 @@ export type CommunityLibrary = {
   likedIds: string[]
 }
 
-const provinceImages = new Map(travelSlides.map(slide => [slide.location, slide.src]))
-const slideImages = new Set(provinceImages.values())
+export type CommunitySources = {
+  guides: CommunityAttachment[]
+  footprints: CommunityAttachment[]
+  unavailable: CommunityAttachment['kind'][]
+}
+
+export interface CommunityRepository {
+  // The feed may include other authors' posts. Drafts and likes belong to the current account.
+  list(ownerId: number): Promise<CommunityLibrary>
+  listSources(ownerId: number): Promise<CommunitySources>
+  saveDraft(ownerId: number, fields: CommunityDraftFields, id?: string): Promise<CommunityDraft>
+  publish(ownerId: number, author: string, fields: CommunityDraftFields, id?: string): Promise<CommunityPost>
+  toggleLike(ownerId: number, postId: string): Promise<boolean>
+}
+
+// Reserved for the disabled AI assistant entry point.
+export interface CommunityAssistant {
+  ask(ownerId: number, question: string): Promise<{ answer: string }>
+}
+
+const slideImages = new Set(travelSlides.map(slide => slide.src))
+const browserFootprints = createDemoRepository()
 
 function withThumbnail(src: string, alt: string): CommunityPhoto {
   if (slideImages.has(src)) {
@@ -49,94 +71,6 @@ function withThumbnail(src: string, alt: string): CommunityPhoto {
   }
   return { src, alt }
 }
-
-type SampleDetails = Omit<CommunityPost, 'ownerId' | 'photos' | 'publishedAt'> & { date: string; alt: string }
-
-function sample({ date, alt, ...details }: SampleDetails): CommunityPost {
-  const src = provinceImages.get(details.province)
-  return {
-    ...details,
-    id: `community-sample-${details.id}`,
-    ownerId: null,
-    publishedAt: `${date}T12:00:00Z`,
-    photos: src ? [withThumbnail(src, alt)] : [],
-  }
-}
-
-export const sampleCommunityPosts: CommunityPost[] = [
-  sample({
-    id: 'river-blue', author: 'Lin Yu', title: 'At the bend in Guilin',
-    city: 'Guilin', province: 'Guangxi', date: '2025-11-18', likeCount: 84,
-    alt: 'The limestone arch of Elephant Trunk Hill rising from a river in Guilin',
-    body: 'From across the river, the gap in the limestone looked like an opening cut for the water. Trees grew right to the edge of the rock. I stayed by the bank long enough to watch the boats pass and leave the surface still again.',
-  }),
-  sample({
-    id: 'temple-roofs', author: 'Ming Chen', title: 'The blue roofs of Beijing',
-    city: 'Beijing', province: 'Beijing', date: '2025-11-16', likeCount: 63,
-    alt: 'The round blue roof of the Hall of Prayer for Good Harvests above a stone stairway',
-    body: 'From the foot of the stairs, the blue eaves at the Temple of Heaven almost touched the clouds. I kept looking back as I climbed. The spacing of the railings and the rhythm of the steps change the picture a little each time.',
-  }),
-  sample({
-    id: 'crescent-lake', author: 'Tao Jiang', title: 'An oasis in the dunes',
-    city: 'Dunhuang', province: 'Gansu', date: '2025-11-15', likeCount: 108,
-    alt: 'The green oasis and crescent-shaped lake surrounded by dunes',
-    body: 'The curve of Crescent Lake is easy to miss from close by. A little distance brings the whole outline into view, with the line of trees separating water and sand. The dunes behind it looked almost smooth until the shadows revealed their ridges.',
-  }),
-  sample({
-    id: 'harbour-clouds', author: 'Ari Leung', title: 'A break in the clouds',
-    city: 'Hong Kong', province: 'Hong Kong', date: '2025-11-11', likeCount: 49,
-    alt: 'Clouds over Hong Kong’s towers with the harbour visible beyond them',
-    body: 'The harbour appeared in the narrow gaps between towers. Clouds moved in the opposite direction to the boats below, and the glass picked up their reflections for only a few seconds at a time.',
-  }),
-  sample({
-    id: 'tulou', author: 'Jia Xu', title: 'Courtyards in the mist',
-    city: 'Longyan', province: 'Fujian', date: '2025-11-09', likeCount: 76,
-    alt: 'Circular earthen buildings on a wooded hillside surrounded by morning mist',
-    body: 'Seen from the hillside, the round rooflines were the first things to appear through the mist. A few minutes later the trees and narrow paths emerged around them. It made the landscape feel as if someone had drawn it in layers.',
-  }),
-  sample({
-    id: 'west-lake', author: 'Mei Luo', title: 'Last light at West Lake',
-    city: 'Hangzhou', province: 'Zhejiang', date: '2025-11-06', likeCount: 93,
-    alt: 'A pagoda and wooded shoreline beside West Lake at sunset',
-    body: 'The glow held at the far edge of the lake long after the trees had darkened. From this angle, the pagoda was a small point of stillness between the sky and the water.',
-  }),
-  sample({
-    id: 'last-ridge', author: 'Lan Wen', title: 'The colour of the last ridge',
-    city: 'Kangding', province: 'Sichuan', date: '2025-11-03', likeCount: 67,
-    alt: 'Amber sunlight on snowy mountain summits above a shadowed blue valley',
-    body: 'The valley had already cooled to a deep blue when the highest ridge caught the light. The shade moved so slowly at first that I almost missed it. Then there was only one bright peak left.',
-  }),
-  sample({
-    id: 'chongqing-evening', author: 'Ning Qiao', title: 'Chongqing after six',
-    city: 'Chongqing', province: 'Chongqing', date: '2025-10-30', likeCount: 55,
-    alt: 'Chongqing skyline and an illuminated bridge beneath a warm evening sky',
-    body: 'The bridge lights came on while the last patch of daylight was still visible above the buildings. The river gathered both colours and stretched them into softer, longer lines.',
-  }),
-  sample({
-    id: 'harbin-square', author: 'Yun He', title: 'A square under blue light',
-    city: 'Harbin', province: 'Heilongjiang', date: '2025-10-27', likeCount: 37,
-    alt: 'Saint Sophia Cathedral and its red-brick facade under a blue evening sky',
-    body: 'In the square around Saint Sophia, the warm brick held its colour as the sky turned blue. Crossing the square, I could see the domes appear and disappear behind the smaller buildings.',
-  }),
-  sample({
-    id: 'yellow-crane', author: 'Fei Zhao', title: 'Above the rooftops in Wuhan',
-    city: 'Wuhan', province: 'Hubei', date: '2025-10-23', likeCount: 52,
-    alt: 'The Yellow Crane Tower above green trees and the city of Wuhan',
-    body: 'The climb to the tower changes the horizon a little at every turn. Some of the best views are from the path below, where a line of trees crosses the roofs of the city.',
-  }),
-  sample({
-    id: 'canton-skyline', author: 'Xiao Wu', title: 'Guangzhou in the afternoon',
-    city: 'Guangzhou', province: 'Guangdong', date: '2025-10-19', likeCount: 44,
-    alt: 'Canton Tower and the dense Guangzhou skyline in clear afternoon light',
-    body: 'The Canton Tower is easy to find at almost any distance. I liked following the shapes around it, where narrow streets between buildings opened out toward the river.',
-  }),
-  sample({
-    id: 'river-pavilion', author: 'Jian Lin', title: 'The pavilion across the river',
-    city: 'Nanchang', province: 'Jiangxi', date: '2025-10-14', likeCount: 61,
-    alt: 'A warmly lit pavilion reflected in a dark river',
-    body: 'Across the river, the pavilions gave the dark bank its shape. Small ripples pulled the reflections apart and brought them back together. I stayed until there was almost no colour left in the water besides the gold light.',
-  }),
-]
 
 type StoredDraft = { ownerId: number; id: string; draft: CommunityDraft }
 type StoredPost = { ownerId: number; id: string; post: CommunityPost }
@@ -212,7 +146,9 @@ async function storeEntry(entry: StoredEntry, replaceDraft: boolean, error: stri
   })
 }
 
-export const communityRepository = {
+export const communityRepository: CommunityRepository = {
+  listSources: listCommunitySources,
+
   async list(ownerId: number): Promise<CommunityLibrary> {
     const requests = await withTransaction([entryStore, likeStore], 'readonly', 'Could not load your Community posts.', transaction => ({
       entries: transaction.objectStore(entryStore).index(ownerIndex).getAll(ownerId) as IDBRequest<StoredEntry[]>,
@@ -227,7 +163,13 @@ export const communityRepository = {
     }
     posts.sort((first, second) => second.publishedAt.localeCompare(first.publishedAt))
     drafts.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
-    return { posts, drafts, likedIds: requests.likes.result.map(like => like.id) }
+
+    const library = {
+      posts: posts.map(post => restoreBrowserFootprintShare(ownerId, post)),
+      drafts: drafts.map(draft => restoreBrowserFootprintShare(ownerId, draft)),
+      likedIds: requests.likes.result.map(like => like.id),
+    }
+    return restoreLegacyGuideShares(ownerId, library)
   },
 
   async saveDraft(ownerId: number, fields: CommunityDraftFields, id?: string): Promise<CommunityDraft> {
@@ -262,21 +204,56 @@ export const communityRepository = {
 
 function guideAttachment(guide: Guide): CommunityAttachment {
   const cover = guideCover(guide)
-  const stops = guide.itinerary?.flatMap(day => day.stops) ?? []
-  const sources = [cover, ...guide.photos, ...stops.flatMap(stop => stop.photos)].filter(Boolean)
+  const sources = [cover, ...guide.photos].filter(Boolean)
   const photos = [...new Set(sources)].map(src => withThumbnail(src, guide.title))
-  const itinerary = guide.itinerary?.map((day, index) => `Day ${index + 1}\n${day.stops.map(stop => (
-    [stop.place, stop.notes, stop.tips].filter(Boolean).join('\n')
-  )).join('\n\n')}`).join('\n\n')
 
   return {
     id: guide.id,
     kind: 'guide',
     title: guide.title,
-    body: guide.body.trim() ? guide.body : itinerary ?? '',
+    body: guide.body,
     city: guide.city ?? '',
     province: guide.province,
     photos,
+    itinerary: guide.itinerary ?? [],
+    itinerarySource: guide.itinerarySource,
+  }
+}
+
+function listGuideSources(ownerId: number) {
+  return guideRepository.list(ownerId).then(records => records.filter(guide => guide.status !== 'draft').map(guideAttachment))
+}
+
+function isLegacyGuideShare(attachment: CommunityAttachment | undefined): attachment is CommunityAttachment & { kind: 'guide'; itinerary?: undefined } {
+  return attachment?.kind === 'guide' && attachment.itinerary === undefined
+}
+
+export function refreshSharedGuide(attachment: CommunityAttachment, source: CommunityAttachment | undefined): CommunityAttachment {
+  if (!isLegacyGuideShare(attachment) || source?.kind !== 'guide' || source.id !== attachment.id || !source.itinerary) return attachment
+
+  return {
+    ...attachment,
+    body: source.body,
+    photos: source.photos,
+    itinerary: source.itinerary,
+    itinerarySource: source.itinerarySource,
+  }
+}
+
+async function restoreLegacyGuideShares(ownerId: number, library: CommunityLibrary): Promise<CommunityLibrary> {
+  if (![...library.posts, ...library.drafts].some(item => isLegacyGuideShare(item.attachment))) return library
+
+  try {
+    const sources = new Map((await listGuideSources(ownerId)).map(source => [source.id, source]))
+    function restore<T extends CommunityDraftFields>(item: T): T {
+      if (!isLegacyGuideShare(item.attachment)) return item
+
+      const attachment = refreshSharedGuide(item.attachment, sources.get(item.attachment.id))
+      return attachment === item.attachment ? item : { ...item, attachment }
+    }
+    return { ...library, posts: library.posts.map(restore), drafts: library.drafts.map(restore) }
+  } catch {
+    return library
   }
 }
 
@@ -289,20 +266,37 @@ function footprintAttachment(photo: Footprint): CommunityAttachment {
     body: photo.note,
     city: photo.city,
     province: photo.province,
-    photos: [{ ...photo.image, alt: title }],
+    photos: browserFootprintPhotos(photo.ownerId, photo.id, [{ ...photo.image, alt: title }]),
   }
 }
 
-export async function listCommunitySources(ownerId: number): Promise<{
-  guides: CommunityAttachment[]
-  footprints: CommunityAttachment[]
-  unavailable: ('guide' | 'footprint')[]
-}> {
+function isFootprintServiceImage(src: string) {
+  return /^\/api\/(?:local-footprints|footprints)\//.test(src)
+}
+
+function browserFootprintPhotos(ownerId: number, id: string, photos: CommunityPhoto[]): CommunityPhoto[] {
+  return photos.flatMap(photo => {
+    if (isFootprintServiceImage(photo.src)) {
+      const bundled = footprintSeedImage(ownerId, id)?.bundled
+      return bundled ? [{ ...bundled, alt: photo.alt }] : []
+    }
+    if (photo.thumbnailSrc && isFootprintServiceImage(photo.thumbnailSrc)) return [{ src: photo.src, alt: photo.alt }]
+    return [photo]
+  })
+}
+
+function restoreBrowserFootprintShare<T extends CommunityDraftFields>(ownerId: number, item: T): T {
+  const attachment = item.attachment
+  if (attachment?.kind !== 'footprint') return item
+  return { ...item, attachment: { ...attachment, photos: browserFootprintPhotos(ownerId, attachment.id, attachment.photos) } }
+}
+
+async function listCommunitySources(ownerId: number): Promise<CommunitySources> {
   const [guides, footprints] = await Promise.allSettled([
-    guideRepository.list(ownerId).then(records => records.filter(guide => guide.status !== 'draft').map(guideAttachment)),
-    serverFootprints.list(ownerId).then(records => records.filter(photo => photo.ownerId === ownerId).map(footprintAttachment)),
+    listGuideSources(ownerId),
+    browserFootprints.list(ownerId).then(records => records.filter(photo => photo.ownerId === ownerId).map(footprintAttachment)),
   ])
-  const unavailable: ('guide' | 'footprint')[] = []
+  const unavailable: CommunitySources['unavailable'] = []
   if (guides.status === 'rejected') unavailable.push('guide')
   if (footprints.status === 'rejected') unavailable.push('footprint')
   return {

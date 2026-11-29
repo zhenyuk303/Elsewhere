@@ -3,8 +3,8 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { App } from './App'
 import { authenticate, currentUser, logout } from './features/auth/authApi'
 import {
-  FOOTPRINTS_TO_GUIDES_EXIT_MS,
-  HOME_FOOTPRINTS_EXIT_MS,
+  SUBPAGE_EXIT_MS,
+  HOME_SUBPAGE_EXIT_MS,
   HOME_GALLERY_MS,
   HOME_LIFT_MS,
   homeIntroSlides,
@@ -102,7 +102,7 @@ async function renderAuthenticatedHomepage() {
 
 async function openFootprintsFromHome() {
   fireEvent.click(screen.getByRole('button', { name: 'Footprints' }))
-  await act(async () => { vi.advanceTimersByTime(HOME_FOOTPRINTS_EXIT_MS) })
+  await act(async () => { vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS) })
   await act(async () => { vi.advanceTimersByTime(1800) })
 }
 
@@ -444,19 +444,19 @@ describe('App', () => {
     })
   })
 
-  it('opens Footprints after one Home exit and preserves the shared navigation', async () => {
+  it('begins the journey in Footprints and preserves the shared navigation', async () => {
     await renderAuthenticatedHomepage()
     const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
     const profile = screen.getByRole('button', { name: 'User profile' })
     const footprints = screen.getByRole('button', { name: 'Footprints' })
     const home = screen.getByRole('button', { name: 'Elsewhere home' })
 
-    fireEvent.click(footprints)
-    expect(navigation.closest('main')).toHaveAttribute('data-footprints-transition', 'leaving')
+    fireEvent.click(screen.getByRole('button', { name: 'BEGIN THE JOURNEY' }))
+    expect(navigation.closest('main')).toHaveAttribute('data-page-transition', 'leaving')
     expect(document.querySelector('.footprints')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Elsewhere home' })).toBe(home)
 
-    const halfway = HOME_FOOTPRINTS_EXIT_MS / 2
+    const halfway = HOME_SUBPAGE_EXIT_MS / 2
     act(() => vi.advanceTimersByTime(halfway))
     fireEvent.click(footprints)
     act(() => vi.advanceTimersByTime(halfway - 1))
@@ -473,6 +473,8 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Province' })).toBeInTheDocument()
     expect(screen.queryByText(/demo collection|elsewhere \/ footprints/i)).not.toBeInTheDocument()
     fireEvent.click(home)
+    expect(opening).toBeInTheDocument()
+    await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
     expect(screen.getByRole('heading', { name: 'FIND YOUR ELSEWHERE' })).toBeInTheDocument()
   })
 
@@ -481,9 +483,9 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
     const guides = screen.getByRole('button', { name: 'Guides' })
     fireEvent.click(screen.getByRole('button', { name: 'Footprints' }))
-    act(() => vi.advanceTimersByTime(HOME_FOOTPRINTS_EXIT_MS / 2))
+    act(() => vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS / 2))
     fireEvent.click(guides)
-    await act(async () => { vi.advanceTimersByTime(HOME_FOOTPRINTS_EXIT_MS) })
+    await act(async () => { vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS) })
 
     expect(guides).toHaveAttribute('aria-current', 'page')
     expect(navigation.closest('main')).toHaveAttribute('aria-labelledby', 'guides-title')
@@ -493,7 +495,9 @@ describe('App', () => {
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBe(navigation)
 
     const footprints = screen.getByRole('button', { name: 'Footprints' })
-    await act(async () => { fireEvent.click(footprints) })
+    fireEvent.click(footprints)
+    expect(guides).toHaveAttribute('aria-current', 'page')
+    await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
     expect(screen.getByRole('combobox', { name: 'Province' })).toBeInTheDocument()
     expect(guides).not.toHaveAttribute('aria-current')
     const outgoing = document.querySelector('.footprints')
@@ -501,35 +505,69 @@ describe('App', () => {
     fireEvent.click(guides)
     expect(outgoing).toBeInTheDocument()
     expect(document.getElementById('guides-title')).not.toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(FOOTPRINTS_TO_GUIDES_EXIT_MS / 2))
+    act(() => vi.advanceTimersByTime(SUBPAGE_EXIT_MS / 2))
     fireEvent.click(footprints)
-    await act(async () => { vi.advanceTimersByTime(FOOTPRINTS_TO_GUIDES_EXIT_MS) })
+    await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
     expect(outgoing).toBeInTheDocument()
     expect(footprints).toHaveAttribute('aria-current', 'page')
 
     fireEvent.click(guides)
-    act(() => vi.advanceTimersByTime(FOOTPRINTS_TO_GUIDES_EXIT_MS - 1))
+    act(() => vi.advanceTimersByTime(SUBPAGE_EXIT_MS - 1))
     expect(outgoing).toBeInTheDocument()
     await act(async () => { vi.advanceTimersByTime(1) })
     expect(outgoing).not.toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBe(navigation)
     expect(document.getElementById('guides-title')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Elsewhere home' }))
+    await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
     expect(screen.getByRole('heading', { name: 'FIND YOUR ELSEWHERE' })).toBeInTheDocument()
     expect(guides).toHaveFocus()
+  })
+
+  it('redirects an in-progress exit to Community and animates the remaining route changes', async () => {
+    await renderAuthenticatedHomepage()
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
+    const home = screen.getByRole('button', { name: 'Elsewhere home' })
+    const footprints = screen.getByRole('button', { name: 'Footprints' })
+    const guides = screen.getByRole('button', { name: 'Guides' })
+    const community = screen.getByRole('button', { name: 'Community' })
+
+    await openFootprintsFromHome()
+    const halfway = SUBPAGE_EXIT_MS / 2
+    fireEvent.click(guides)
+    act(() => vi.advanceTimersByTime(halfway))
+    fireEvent.click(community)
+    expect(footprints).toHaveAttribute('aria-current', 'page')
+    await act(async () => { vi.advanceTimersByTime(halfway) })
+    expect(guides).not.toHaveAttribute('aria-current')
+    expect(community).toHaveAttribute('aria-current', 'page')
+
+    for (const [from, to] of [
+      [community, guides], [guides, community], [community, footprints],
+      [footprints, community], [community, home],
+    ]) {
+      fireEvent.click(to)
+      expect(from).toHaveAttribute('aria-current', 'page')
+      expect(navigation.closest('main')).toHaveAttribute('data-page-transition', 'leaving')
+      await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
+      expect(from).not.toHaveAttribute('aria-current')
+      if (to !== home) expect(to).toHaveAttribute('aria-current', 'page')
+    }
+    expect(screen.getByRole('heading', { name: 'FIND YOUR ELSEWHERE' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBe(navigation)
   })
 
   it('cancels the pending Footprints opening when returning Home during the exit', async () => {
     await renderAuthenticatedHomepage()
     const home = screen.getByRole('button', { name: 'Elsewhere home' })
     fireEvent.click(screen.getByRole('button', { name: 'Footprints' }))
-    act(() => vi.advanceTimersByTime(HOME_FOOTPRINTS_EXIT_MS / 2))
+    act(() => vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS / 2))
     fireEvent.click(home)
-    await act(async () => { vi.advanceTimersByTime(HOME_FOOTPRINTS_EXIT_MS + 1800) })
+    await act(async () => { vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS + 1800) })
 
     expect(screen.getByRole('heading', { name: 'FIND YOUR ELSEWHERE' })).toBeInTheDocument()
     expect(document.querySelector('.footprints')).not.toBeInTheDocument()
-    expect(home.closest('main')).not.toHaveAttribute('data-footprints-transition', 'leaving')
+    expect(home.closest('main')).not.toHaveAttribute('data-page-transition', 'leaving')
   })
 
   it('changes pages immediately when reduced motion is requested', async () => {
@@ -545,7 +583,7 @@ describe('App', () => {
 
     const footprints = screen.getByRole('heading', { name: 'Footprints' }).closest('.footprints')
     expect(footprints).not.toHaveAttribute('data-opening', 'true')
-    expect(navigation.closest('main')).not.toHaveAttribute('data-footprints-transition', 'leaving')
+    expect(navigation.closest('main')).not.toHaveAttribute('data-page-transition', 'leaving')
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBe(navigation)
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Guides' })) })
     expect(footprints).not.toBeInTheDocument()

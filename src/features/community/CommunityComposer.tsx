@@ -2,22 +2,27 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useAnchoredDialog } from '../../components/useAnchoredDialog'
 import { prepareImage } from '../footprints/FootprintEditor'
 import { provinces } from '../footprints/footprintsData'
+import { guideCities } from '../guides/guideCities'
+import { GuideItinerary } from '../guides/GuideItinerary'
 import {
-  listCommunitySources,
+  communityRepository,
+  refreshSharedGuide,
   type CommunityAttachment,
   type CommunityDraft,
   type CommunityDraftFields,
   type CommunityPhoto,
+  type CommunityRepository,
+  type CommunitySources,
 } from './communityData'
 import './community-composer.css'
 
 const imageTypes = 'image/jpeg,image/png,image/webp,image/avif,image/gif'
 const maxPhotos = 9
+const otherCity = '__other__'
 const emptyFields: CommunityDraftFields = { title: '', body: '', province: '', city: '', photos: [] }
 
 type Mode = 'share' | 'write'
 type Pending = 'photos' | 'draft' | 'publish'
-type Sources = Awaited<ReturnType<typeof listCommunitySources>>
 type SavePost = (fields: CommunityDraftFields, id?: string) => Promise<(() => void) | void>
 type ValidationField = 'title' | 'body' | 'source'
 
@@ -30,10 +35,16 @@ function choices(items: CommunityAttachment[], field: 'city' | 'province') {
   return [...new Set(items.map(item => item[field]).filter(Boolean))].sort((left, right) => left.localeCompare(right))
 }
 
-export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDraft, onPublish }: {
+function initialCityChoice(province: string, city: string) {
+  if (!city) return ''
+  return guideCities[province]?.includes(city) ? city : otherCity
+}
+
+export function CommunityComposer({ ownerId, anchor, draft, repository = communityRepository, onDismiss, onSaveDraft, onPublish }: {
   ownerId: number
   anchor: HTMLElement
   draft?: CommunityDraft
+  repository?: Pick<CommunityRepository, 'listSources'>
   onDismiss: () => void
   onSaveDraft: SavePost
   onPublish: SavePost
@@ -46,12 +57,13 @@ export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDra
   const revision = useRef(0)
   const [mode, setMode] = useState<Mode>(draft && !draft.attachment ? 'write' : 'share')
   const [kind, setKind] = useState<CommunityAttachment['kind']>(draft?.attachment?.kind ?? 'guide')
-  const [attachment, setAttachment] = useState(draft?.attachment)
+  const [selection, setAttachment] = useState(draft?.attachment)
   const [caption, setCaption] = useState(draft?.attachment ? draft.body : '')
   const [fields, setFields] = useState<CommunityDraftFields>(draft && !draft.attachment ? draft : emptyFields)
+  const [cityChoice, setCityChoice] = useState(() => initialCityChoice(fields.province, fields.city))
   const [provinceFilter, setProvinceFilter] = useState('')
   const [cityFilter, setCityFilter] = useState('')
-  const [sources, setSources] = useState<Sources>()
+  const [sources, setSources] = useState<CommunitySources>()
   const [sourceError, setSourceError] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [error, setError] = useState<{ message: string; field?: ValidationField }>()
@@ -65,20 +77,23 @@ export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDra
   useEffect(() => {
     if (mode !== 'share' || sources || sourceError) return
     let active = true
-    listCommunitySources(ownerId).then(result => {
+    repository.listSources(ownerId).then(result => {
       if (active) setSources(result)
     }).catch(() => {
       if (active) setSourceError(true)
     })
     return () => { active = false }
-  }, [mode, ownerId, sourceError, sources])
+  }, [mode, ownerId, repository, sourceError, sources])
 
+  const sourceGuide = sources?.guides.find(guide => guide.id === selection?.id)
+  const attachment = selection && refreshSharedGuide(selection, sourceGuide)
   const items = (kind === 'guide' ? sources?.guides : sources?.footprints) ?? []
   const inProvince = items.filter(item => !provinceFilter || item.province === provinceFilter)
   const visible = inProvince.filter(item => !cityFilter || item.city === cityFilter)
   const displayedItems = attachment && !visible.some(item => item.id === attachment.id) ? [attachment, ...visible] : visible
   const provinceChoices = choices(items, 'province')
   const cityChoices = choices(inProvince, 'city')
+  const postCities = guideCities[fields.province] ?? []
   const attachmentPlace = attachment ? location(attachment) : ''
 
   function finish(afterClose?: () => void) {
@@ -92,9 +107,20 @@ export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDra
     if (active.current !== 'draft' && active.current !== 'publish') finish()
   }
 
-  function setField(field: 'title' | 'body' | 'province' | 'city', value: string) {
+  function setField(field: 'title' | 'body' | 'city', value: string) {
     setFields(current => ({ ...current, [field]: value }))
     if (error?.field === field) setError(undefined)
+  }
+
+  function chooseProvince(province: string) {
+    const city = fields.province ? '' : fields.city
+    setFields(current => ({ ...current, province, city }))
+    setCityChoice(initialCityChoice(province, city))
+  }
+
+  function chooseCity(city: string) {
+    setCityChoice(city)
+    setField('city', city === otherCity ? '' : city)
   }
 
   function chooseMode(nextMode: Mode) {
@@ -279,7 +305,12 @@ export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDra
                       {attachment.photos.map((photo, index) => <img key={index}
                         src={photo.thumbnailSrc || photo.src} alt={photo.alt} loading="lazy" decoding="async" />)}
                     </div>}
-                    {attachment.body && <p className="community-composer__preview-body">{attachment.body}</p>}
+                    {attachment.body && (attachment.itinerarySource !== 'generated' || !attachment.itinerary?.length) && (
+                      <p className="community-composer__preview-body">{attachment.body}</p>
+                    )}
+                    {attachment.kind === 'guide' && !!attachment.itinerary?.length && (
+                      <GuideItinerary days={attachment.itinerary} generated={attachment.itinerarySource === 'generated'} />
+                    )}
                   </> : <p className="community-composer__message">Choose a {kind} to preview it here.</p>}
                 </section>
               </div>
@@ -314,15 +345,25 @@ export function CommunityComposer({ ownerId, anchor, draft, onDismiss, onSaveDra
                 </label>
                 <div className="community-composer__location" role="group" aria-label="Post location">
                   <label className="community-composer__field">Province
-                    <select value={fields.province} onChange={event => setField('province', event.currentTarget.value)}>
+                    <select value={fields.province} onChange={event => chooseProvince(event.currentTarget.value)}>
                       <option value="">Choose a province</option>
+                      {fields.province && !provinces.includes(fields.province) && <option>{fields.province}</option>}
                       {provinces.map(province => <option key={province}>{province}</option>)}
                     </select>
                   </label>
                   <label className="community-composer__field">City
-                    <input value={fields.city} maxLength={120} onChange={event => setField('city', event.currentTarget.value)} />
+                    <select name="city" value={cityChoice} disabled={!fields.province && cityChoice !== otherCity}
+                      onChange={event => chooseCity(event.currentTarget.value)}>
+                      <option value="">{fields.province ? 'Choose a city' : 'Choose a province first'}</option>
+                      {postCities.map(city => <option key={city}>{city}</option>)}
+                      <option value={otherCity}>Other city</option>
+                    </select>
                   </label>
                 </div>
+                {cityChoice === otherCity && <label className="community-composer__field">City name
+                  <input name="customCity" value={fields.city} maxLength={120}
+                    onChange={event => setField('city', event.currentTarget.value)} />
+                </label>}
               </div>
             )}
           </fieldset>

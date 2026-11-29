@@ -165,6 +165,18 @@ label.fp-editor-field,
 }
 
 .fp-editor-field > textarea { resize: vertical; }
+.fp-editor-field > input[type='date'] {
+  color-scheme: light;
+  min-inline-size: 0;
+  appearance: auto;
+  cursor: pointer;
+}
+.fp-editor-field > input[type='date']::-webkit-calendar-picker-indicator {
+  margin-inline-start: 4px;
+  padding: 4px;
+  cursor: pointer;
+}
+.fp-editor-field > input[type='date']::-webkit-date-and-time-value { text-align: start; }
 .fp-editor :is(input, button)[aria-invalid='true'] { border-color: #a12b40; }
 
 .fp-preview {

@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -9,14 +11,14 @@ import {
 import { BrandLogo } from '../brand/BrandLogo'
 import { usePopupPullout } from '../transition/usePopupPullout'
 import {
-  FOOTPRINTS_TO_GUIDES_EXIT_MS,
   HOME_ACTION_DELAY_MS,
   HOME_CONTENT_DELAY_MS,
   HOME_COUNTER_EXIT_AT_MS,
   HOME_COUNTER_STOPS,
-  HOME_FOOTPRINTS_EXIT_MS,
   HOME_LINE_REVEAL_MS,
   HOME_SLIDE_INTERVAL_MS,
+  HOME_SUBPAGE_EXIT_MS,
+  SUBPAGE_EXIT_MS,
   homeIntroSlides,
   type HomePhase,
 } from './homeIntro'
@@ -29,14 +31,12 @@ const introStyle = {
   '--home-content-delay': `${HOME_CONTENT_DELAY_MS}ms`,
   '--home-action-delay': `${HOME_ACTION_DELAY_MS}ms`,
   '--home-line-duration': `${HOME_LINE_REVEAL_MS}ms`,
-  '--home-footprints-exit': `${HOME_FOOTPRINTS_EXIT_MS}ms`,
-  '--footprints-guides-exit': `${FOOTPRINTS_TO_GUIDES_EXIT_MS}ms`,
 } as CSSProperties
 
 const digits = Array.from({ length: 10 }, (_, digit) => digit)
 const actionEdges = ['top', 'right', 'bottom', 'left'] as const
 
-type Subpage = 'footprints' | 'guides' | 'community'
+type Page = 'home' | 'footprints' | 'guides' | 'community'
 
 type HomePageProps = {
   phase: HomePhase
@@ -117,8 +117,8 @@ export function HomePage({
 }: HomePageProps) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isLogoutPending, setIsLogoutPending] = useState(false)
-  const [pendingPage, setPendingPage] = useState<Subpage | null>(null)
-  const [guidesArrival, setGuidesArrival] = useState(false)
+  const [pendingPage, setPendingPage] = useState<Page | null>(null)
+  const [arrivingPage, setArrivingPage] = useState<Page | null>(null)
   const profileMenuRef = useRef<HTMLDivElement>(null)
   const profilePopupRef = useRef<HTMLDivElement>(null)
   const showProfilePopup = usePopupPullout(isProfileMenuOpen, profilePopupRef)
@@ -128,55 +128,68 @@ export function HomePage({
   const footprintsButtonRef = useRef<HTMLButtonElement>(null)
   const guidesButtonRef = useRef<HTMLButtonElement>(null)
   const communityButtonRef = useRef<HTMLButtonElement>(null)
-  const activePage = community ? 'community' : guides ? 'guides' : footprints ? 'footprints' : null
-  const hasSubpage = activePage !== null
-  const leavingHome = !hasSubpage && pendingPage !== null
-  const leavingFootprints = !!footprints && pendingPage === 'guides'
-  const openPages = { footprints: onOpenFootprints, guides: onOpenGuides, community: onOpenCommunity }
-  const openPendingPage = pendingPage ? openPages[pendingPage] : undefined
+  const activePage = community ? 'community' : guides ? 'guides' : footprints ? 'footprints' : 'home'
+  const hasSubpage = activePage !== 'home'
+  const isLeaving = pendingPage !== null
+  const exitMs = hasSubpage ? SUBPAGE_EXIT_MS : HOME_SUBPAGE_EXIT_MS
+  const openPages = { home: onReturnHome, footprints: onOpenFootprints, guides: onOpenGuides, community: onOpenCommunity }
   const isInteractive = phase === 'lifting' || phase === 'ready'
   const isHidden = phase === 'primed'
   const isInteractionLocked = !isInteractive
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isHidden || hasSubpage) return
     document.body.classList.add('home-view')
     return () => document.body.classList.remove('home-view')
   }, [isHidden, hasSubpage])
 
-  useEffect(() => {
-    if (!openPendingPage) return
-    const timer = window.setTimeout(() => {
-      setGuidesArrival(leavingFootprints)
-      setPendingPage(null)
-      openPendingPage()
-    }, leavingFootprints ? FOOTPRINTS_TO_GUIDES_EXIT_MS : HOME_FOOTPRINTS_EXIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [pendingPage, leavingFootprints, openPendingPage])
+  useLayoutEffect(() => {
+    if (window.scrollY) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [activePage])
 
-  function openPage(destination: Subpage) {
-    const open = openPages[destination]
-    if (!isInteractive || !open || pendingPage === destination) return
+  function commitPage(destination: Page, animate: boolean) {
+    setPendingPage(null)
+    // Footprints plays its own opening sequence.
+    setArrivingPage(animate && destination !== 'footprints' ? destination : null)
+    openPages[destination]?.()
+  }
+
+  const finishExit = useEffectEvent((animate: boolean) => {
+    if (pendingPage) commitPage(pendingPage, animate)
+  })
+
+  useEffect(() => {
+    if (!isLeaving) return
+    // Keep one exit running when the user changes the destination mid-animation.
+    const timer = window.setTimeout(() => finishExit(true), exitMs)
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const skipExit = (event: MediaQueryListEvent) => {
+      if (event.matches) finishExit(false)
+    }
+    preference?.addEventListener?.('change', skipExit)
+    return () => {
+      window.clearTimeout(timer)
+      preference?.removeEventListener?.('change', skipExit)
+    }
+  }, [exitMs, isLeaving])
+
+  function openPage(destination: Page) {
+    if (!isInteractive || !openPages[destination]) return
     if (activePage === destination) {
       setPendingPage(null)
       return
     }
-    if ((hasSubpage && !(activePage === 'footprints' && destination === 'guides')) ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setPendingPage(null)
-      setGuidesArrival(false)
-      open()
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      commitPage(destination, false)
       return
     }
     setPendingPage(destination)
   }
 
   function returnHome() {
-    const triggerPage = pendingPage ?? activePage
+    const triggerPage = hasSubpage ? activePage : pendingPage
     const trigger = triggerPage === 'community' ? communityButtonRef : triggerPage === 'guides' ? guidesButtonRef : footprintsButtonRef
-    setPendingPage(null)
-    setGuidesArrival(false)
-    onReturnHome?.()
+    openPage('home')
     trigger.current?.focus({ preventScroll: true })
   }
 
@@ -287,11 +300,13 @@ export function HomePage({
 
   return (
     <main
-      className={`homepage homepage--${activePage ?? phase}`}
-      style={introStyle}
+      className={`homepage homepage--${hasSubpage ? activePage : phase}`}
+      style={{ ...introStyle, '--page-exit-duration': `${exitMs}ms` } as CSSProperties}
       data-home-phase={phase}
-      data-footprints-transition={leavingHome ? 'leaving' : undefined}
-      aria-labelledby={`${activePage ?? 'homepage'}-title`}
+      data-page={activePage}
+      data-page-transition={isLeaving ? 'leaving' : undefined}
+      data-page-arriving={arrivingPage === activePage || undefined}
+      aria-labelledby={`${hasSubpage ? activePage : 'homepage'}-title`}
       aria-hidden={isHidden ? true : undefined}
       inert={isInteractionLocked ? true : undefined}
     >
@@ -306,7 +321,7 @@ export function HomePage({
         >
           {onReturnHome || hasSubpage ? (
             <button type="button" className="homepage-brand-home" aria-label="Elsewhere home"
-              disabled={!hasSubpage && !leavingHome} onClick={returnHome}>
+              disabled={!hasSubpage && !isLeaving} onClick={returnHome}>
               <BrandLogo className="homepage-brand homepage-reveal-line" decorative />
             </button>
           ) : <BrandLogo className="homepage-brand homepage-reveal-line" />}
@@ -355,7 +370,7 @@ export function HomePage({
                   role="menuitem"
                   onClick={() => {
                     closeProfileMenu(true)
-                    if (hasSubpage || leavingHome) returnHome()
+                    if (hasSubpage || isLeaving) returnHome()
                   }}
                 >
                   Personal homepage
@@ -374,39 +389,44 @@ export function HomePage({
           </div>
         </nav>
 
-        {community ?? (guides ? (
-          guidesArrival ? <div className="homepage-guides-arrival">{guides}</div> : guides
-        ) : footprints ? (
-          <div className="homepage-footprints-content" data-leaving={leavingFootprints || undefined} inert={leavingFootprints}>
-            {footprints}
-          </div>
-        ) : (
-          <div className="homepage-route-content" inert={leavingHome ? true : undefined}>
-            <HomepageMarquee phase={phase} />
+        <div
+          className="homepage-route-stage"
+          key={activePage}
+          inert={isLeaving || undefined}
+          onAnimationEnd={(event) => {
+            if (event.animationName === 'homepage-content-arrive' || event.animationName === 'homepage-subpage-arrive') {
+              setArrivingPage(null)
+            }
+          }}
+        >
+          {community ?? guides ?? footprints ?? (
+            <div className="homepage-route-content">
+              <HomepageMarquee phase={phase} />
 
-            {phase === 'ready' ? <WalkerParade /> : null}
+              {phase === 'ready' ? <WalkerParade /> : null}
 
-            <section
-              className="homepage-final-copy"
-              aria-hidden={phase === 'gallery' || phase === 'primed' ? true : undefined}
-            >
-              <p>
-                <span className="homepage-reveal-line">Follow the places that move you.</span>
-                <span className="homepage-reveal-line">Keep the moments that stay.</span>
-              </p>
-              <button className="homepage-primary-action" type="button">
-                <span className="homepage-action-outline" aria-hidden="true">
-                  {actionEdges.map((edge) => <span data-edge={edge} key={edge} />)}
-                </span>
-                <span className="homepage-action-label homepage-reveal-line">BEGIN THE JOURNEY</span>
-              </button>
-            </section>
+              <section
+                className="homepage-final-copy"
+                aria-hidden={phase === 'gallery' || phase === 'primed' ? true : undefined}
+              >
+                <p>
+                  <span className="homepage-reveal-line">Follow the places that move you.</span>
+                  <span className="homepage-reveal-line">Keep the moments that stay.</span>
+                </p>
+                <button className="homepage-primary-action" type="button" onClick={() => openPage('footprints')}>
+                  <span className="homepage-action-outline" aria-hidden="true">
+                    {actionEdges.map((edge) => <span data-edge={edge} key={edge} />)}
+                  </span>
+                  <span className="homepage-action-label homepage-reveal-line">BEGIN THE JOURNEY</span>
+                </button>
+              </section>
 
-            <footer className="homepage-footer">
-              <p className="homepage-credit homepage-reveal-line"><BrandLogo /><span>· 2026</span></p>
-            </footer>
-          </div>
-        ))}
+              <footer className="homepage-footer">
+                <p className="homepage-credit homepage-reveal-line"><BrandLogo /><span>· 2026</span></p>
+              </footer>
+            </div>
+          )}
+        </div>
       </div>
 
       {!hasSubpage && <>

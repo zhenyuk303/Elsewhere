@@ -190,9 +190,9 @@
   overflow-wrap: anywhere;
 }
 
-.community-composer__preview h3,
-.community-composer__preview p { margin: 0; }
-.community-composer__preview h3 { color: var(--elsewhere-indigo); font-size: 1.05rem; line-height: 1.17; }
+.community-composer__preview > h3,
+.community-composer__preview > p { margin: 0; }
+.community-composer__preview > h3 { color: var(--elsewhere-indigo); font-size: 1.05rem; line-height: 1.17; }
 .community-composer__place { color: var(--compose-muted); font-size: .81rem; }
 .community-composer__preview-body { white-space: pre-wrap; font-size: .87rem; }
 

@@ -1,0 +1,32 @@
+.guides-itinerary {
+  --itinerary-line: var(--guides-line, rgb(35 48 104 / 16%));
+  margin-top: 22px;
+  overflow-wrap: anywhere;
+}
+
+.guides-itinerary h3 { margin: 0 0 11px; font-size: 1.05rem; }
+.guides-day { padding: 13px 0; border-top: 1px solid var(--itinerary-line); }
+.guides-day h4 { margin: 0 0 10px; color: var(--elsewhere-indigo); font-size: .86rem; }
+.guides-day ol { display: grid; gap: 15px; padding: 0; margin: 0; list-style: none; }
+.guides-day ol > li { padding-inline-start: 11px; border-inline-start: 2px solid var(--itinerary-line); }
+
+.guides-stop-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 12px;
+}
+
+.guides-stop-heading h5 { margin: 0; font-size: .94rem; }
+.guides-stop-heading span { color: var(--guides-muted, #575e62); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.guides-day p { margin: 7px 0 0; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; }
+
+.guides-itinerary .guides-detail-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 6px;
+  background: #dedbd4;
+}
