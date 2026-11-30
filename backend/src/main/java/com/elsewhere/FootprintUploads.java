@@ -38,10 +38,12 @@ public class FootprintUploads {
 
     private final JdbcTemplate jdbc;
     private final FootprintService footprints;
+    private final TravelMedia media;
 
-    public FootprintUploads(JdbcTemplate jdbc, FootprintService footprints) {
+    public FootprintUploads(JdbcTemplate jdbc, FootprintService footprints, TravelMedia media) {
         this.jdbc = jdbc;
         this.footprints = footprints;
+        this.media = media;
     }
 
     @Transactional
@@ -99,8 +101,26 @@ public class FootprintUploads {
     public FootprintService.Photo complete(long owner, String id, FootprintService.Draft draft) {
         Upload upload = lock(owner, id);
         if (upload.completed) return footprints.get(owner, id);
+        var photo = footprints.createUploaded(owner, id, draft, assemble(upload));
+        finish(id);
+        return photo;
+    }
+
+    @Transactional
+    public String completeMedia(long owner, String id) {
+        Upload upload = lock(owner, id);
+        if (!upload.completed) {
+            media.store(owner, id, assemble(upload));
+            finish(id);
+        } else {
+            media.requireOwner(owner, id, false);
+        }
+        return TravelMedia.path(id);
+    }
+
+    private FootprintService.BinaryImage assemble(Upload upload) {
         List<Frame> frames = jdbc.query("SELECT frame_index,payload FROM footprint_upload_frames WHERE upload_id=? ORDER BY frame_index",
-                (rs, row) -> new Frame(rs.getInt(1), rs.getBytes(2)), id);
+                (rs, row) -> new Frame(rs.getInt(1), rs.getBytes(2)), upload.id);
         if (frames.size() != upload.count()) throw error(HttpStatus.CONFLICT, "Some photo frames are still missing");
         byte[] data = new byte[upload.size];
         int offset = 0;
@@ -113,10 +133,12 @@ public class FootprintUploads {
             offset += frame.data.length;
         }
         if (!sha256(data).equals(upload.sha256)) throw badFrame("Complete photo SHA-256 does not match");
-        var photo = footprints.createUploaded(owner, id, draft, new FootprintService.BinaryImage(data, upload.type));
+        return new FootprintService.BinaryImage(data, upload.type);
+    }
+
+    private void finish(String id) {
         jdbc.update("DELETE FROM footprint_upload_frames WHERE upload_id=?", id);
         jdbc.update("UPDATE footprint_upload_sessions SET completed=TRUE, expires_at=? WHERE id=?", expiresAt(), id);
-        return photo;
     }
 
     @Transactional

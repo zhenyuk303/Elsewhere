@@ -10,7 +10,8 @@ import java.util.*;
 class ShareDatabase {
     private static final List<String> TABLES = List.of("users", "auth_sessions", "oauth_login_states",
             "oauth_identities", "footprint_libraries", "footprints", "footprint_imports",
-            "footprint_upload_sessions", "footprint_upload_frames");
+            "footprint_upload_sessions", "footprint_upload_frames", "travel_media", "travel_guides",
+            "community_posts", "community_comments", "community_likes", "community_follows");
     private static final Set<String> THEMES = Set.of("COAST", "MOUNTAINS", "CITY", "COUNTRYSIDE", "CULTURE", "FOOD", "WILDLIFE");
 
     public static void main(String[] args) throws Exception {

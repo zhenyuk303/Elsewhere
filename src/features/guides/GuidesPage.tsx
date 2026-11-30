@@ -17,6 +17,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [editor, setEditor] = useState<{ anchor: HTMLButtonElement; guide?: Guide }>()
+  const newGuideId = useRef<string | undefined>(undefined)
   const [showDrafts, setShowDrafts] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
@@ -65,6 +66,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
   function closeEditor() {
     const anchor = editor?.anchor
     setEditor(undefined)
+    newGuideId.current = undefined
     requestAnimationFrame(() => {
       if (anchor?.isConnected) anchor.focus({ preventScroll: true })
       else addGuide.current?.focus({ preventScroll: true })
@@ -74,7 +76,8 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
   async function saveGuide(draft: GuideDraft) {
     const existing = editor?.guide
     const existingId = existing?.id
-    const saved = await repository.save(ownerId, draft, existingId)
+    const id = existingId ?? (repository.newId ? (newGuideId.current ??= repository.newId()) : undefined)
+    const saved = await repository.save(ownerId, draft, id)
     return () => {
       setGuides(current => existingId
         ? current.map(guide => guide.id === existingId ? saved : guide)

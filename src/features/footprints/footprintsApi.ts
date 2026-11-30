@@ -46,10 +46,9 @@ function retryable(error: unknown) {
   return error instanceof FootprintRequestError && (error.status === 0 || error.status >= 500)
 }
 
-async function saveFramed(draft: PhotoDraft, upload: PhotoUpload) {
+export async function sendPhotoFrames(src: string, upload: PhotoUpload) {
   if (!globalThis.crypto?.subtle) throw new Error('Photo upload requires HTTPS or localhost.')
-  const { image, ...metadata } = draft
-  const [info, encoded] = image.src.split(',', 2)
+  const [info, encoded] = src.split(',', 2)
   const mime = /^data:(image\/[\w+-]+);base64$/.exec(info)?.[1]
   if (!mime || !encoded) throw new Error('Choose a photo to upload.')
   const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
@@ -98,7 +97,7 @@ async function saveFramed(draft: PhotoDraft, upload: PhotoUpload) {
           })
           if (resume?.completed) {
             upload.onProgress(frameCount, frameCount)
-            return uploadRequest<Footprint>('', 'POST', { ...metadata, uploadId })
+            return uploadId
           }
           resume?.received.forEach(received => confirmed.add(received))
           if (confirmed.has(index)) break
@@ -107,6 +106,12 @@ async function saveFramed(draft: PhotoDraft, upload: PhotoUpload) {
       upload.onProgress(confirmed.size, frameCount)
     }
   }
+  return uploadId
+}
+
+async function saveFramed(draft: PhotoDraft, upload: PhotoUpload) {
+  const { image, ...metadata } = draft
+  const uploadId = await sendPhotoFrames(image.src, upload)
   return uploadRequest<Footprint>('', 'POST', { ...metadata, uploadId })
 }
 

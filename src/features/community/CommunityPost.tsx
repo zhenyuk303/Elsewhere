@@ -34,7 +34,7 @@ function LikeButton({ post, liked, onLike, loading }: LikeProps) {
   return <button type="button" className="community-like" aria-pressed={liked} disabled={loading}
     aria-label={`Like ${post.title}`} onClick={() => onLike(post.id)}>
     <CommunityIcon name="likes" />
-    {!post.editorial && <span>{post.likeCount + Number(liked)}</span>}
+    {!post.editorial && <span>{post.likeCount + Number(liked && !('liked' in post))}</span>}
   </button>
 }
 
@@ -71,7 +71,7 @@ export function CommunityPostReader({ post, liked, onLike, loading, anchor, comm
   socialLoading: boolean
   socialError: string
   onOpenAuthor: (post: Post, anchor: HTMLButtonElement) => void
-  onComment: (body: string, replyTo?: string) => void
+  onComment: (body: string, replyTo?: string) => void | Promise<void>
   onDismiss: () => void
 }) {
   const headingId = useId()

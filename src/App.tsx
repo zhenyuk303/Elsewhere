@@ -16,6 +16,7 @@ import type {
 import { TravelCarousel } from './features/carousel/TravelCarousel'
 import { FootprintsPage } from './features/footprints/FootprintsPage'
 import { GuidesPage } from './features/guides/GuidesPage'
+import { serverGuides } from './features/guides/guidesApi'
 import { CommunityPage } from './features/community/CommunityPage'
 import { HomePage } from './features/home/HomePage'
 import {
@@ -267,10 +268,10 @@ export function App() {
             ? <FootprintsPage key={user.id} ownerId={user.id} />
             : undefined}
           guides={screen.view === 'home' && page === 'guides' && user
-            ? <GuidesPage key={user.id} ownerId={user.id} />
+            ? <GuidesPage key={user.id} ownerId={user.id} repository={serverGuides} />
             : undefined}
           community={screen.view === 'home' && page === 'community' && user
-            ? <CommunityPage key={user.id} ownerId={user.id} username={user.username} />
+            ? <CommunityPage key={user.id} ownerId={user.id} username={user.username} persistent />
             : undefined}
         />
       ) : null}

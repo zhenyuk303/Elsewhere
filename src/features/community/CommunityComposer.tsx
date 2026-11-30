@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { newTravelId } from '../travel/travelApi'
 import { useAnchoredDialog } from '../../components/useAnchoredDialog'
 import { prepareImage } from '../footprints/FootprintEditor'
 import { provinces } from '../footprints/footprintsData'
@@ -40,16 +41,18 @@ function initialCityChoice(province: string, city: string) {
   return guideCities[province]?.includes(city) ? city : otherCity
 }
 
-export function CommunityComposer({ ownerId, anchor, draft, repository = communityRepository, onDismiss, onSaveDraft, onPublish }: {
+export function CommunityComposer({ ownerId, anchor, draft, repository = communityRepository, persistent = false, onDismiss, onSaveDraft, onPublish }: {
   ownerId: number
   anchor: HTMLElement
   draft?: CommunityDraft
   repository?: Pick<CommunityRepository, 'listSources'>
+  persistent?: boolean
   onDismiss: () => void
   onSaveDraft: SavePost
   onPublish: SavePost
 }) {
   const heading = useId()
+  const submissionId = useRef<string | undefined>(draft?.id)
   const failureId = useId()
   const form = useRef<HTMLFormElement>(null)
   const active = useRef<Pending | null>(null)
@@ -193,7 +196,7 @@ export function CommunityComposer({ ownerId, anchor, draft, repository = communi
 
     const commit = publishing ? onPublish : onSaveDraft
     await operate(operation, async isCurrent => {
-      const afterClose = await commit(next, draft?.id)
+      const afterClose = await commit(next, persistent ? (submissionId.current ??= newTravelId()) : draft?.id)
       if (isCurrent()) finish(afterClose || undefined)
     })
   }

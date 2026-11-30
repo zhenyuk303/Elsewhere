@@ -20,23 +20,36 @@ export function CommunityPostComments({ comments, authorId, canReply, loading, e
   canReply: boolean
   loading: boolean
   error: string
-  onComment: (body: string, replyTo?: string) => void
+  onComment: (body: string, replyTo?: string) => void | Promise<void>
 }) {
   const heading = useId()
   const inputId = useId()
   const input = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const inFlight = useRef(false)
   const [selectedComment, setSelectedComment] = useState<CommunityComment>()
   const parentComments = comments.filter(comment => !comment.replyTo)
 
-  function postComment(event: FormEvent<HTMLFormElement>) {
+  async function postComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const body = text.trim()
-    if (loading || !body) return
-    onComment(body, selectedComment?.id)
-    setText('')
-    setSelectedComment(undefined)
-    input.current?.focus({ preventScroll: true })
+    if (loading || inFlight.current || !body) return
+    inFlight.current = true
+    setSaving(true)
+    setSubmitError('')
+    try {
+      await onComment(body, selectedComment?.id)
+      setText('')
+      setSelectedComment(undefined)
+      input.current?.focus({ preventScroll: true })
+    } catch (failure) {
+      setSubmitError(failure instanceof Error ? failure.message : 'Could not post this comment.')
+    } finally {
+      inFlight.current = false
+      setSaving(false)
+    }
   }
 
   return <section className="community-comments" aria-labelledby={heading}>
@@ -61,16 +74,16 @@ export function CommunityPostComments({ comments, authorId, canReply, loading, e
     )}
     <form className="community-comment-form" onSubmit={postComment}>
       <label htmlFor={inputId}>{selectedComment ? `Reply to ${selectedComment.author}` : 'Write a comment'}</label>
-      <textarea id={inputId} ref={input} rows={3} maxLength={2000} value={text}
+      <textarea id={inputId} ref={input} rows={3} maxLength={2000} value={text} readOnly={saving}
         onChange={event => setText(event.currentTarget.value)} />
       <div className="community-comment-actions">
         {selectedComment && <button type="button" onClick={() => {
           setSelectedComment(undefined)
           input.current?.focus({ preventScroll: true })
         }}>Cancel reply</button>}
-        <button type="submit" disabled={loading || !text.trim()}>{selectedComment ? 'Post reply' : 'Post comment'}</button>
+        <button type="submit" disabled={loading || saving || !text.trim()}>{selectedComment ? 'Post reply' : 'Post comment'}</button>
       </div>
     </form>
-    {error && <p className="community-social-error" role="status">{error}</p>}
+    {(submitError || error) && <p className="community-social-error" role="status">{submitError || error}</p>}
   </section>
 }

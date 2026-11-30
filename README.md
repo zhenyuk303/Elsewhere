@@ -170,6 +170,21 @@ After logging in, choose **Footprints** in the primary navigation. Every account
 
 演示时以 HTTPS 或 `localhost` 打开网站，选一张压缩后仍超过 256 KiB 的照片。在浏览器开发者工具的 Network 面板选择慢速网络，保存时观察 `frames/0`、`frames/1` 等请求。收到一帧确认后临时选择 Offline，保持编辑窗口打开，恢复联网后查看 `GET /uploads/{id}` 和后续帧请求。
 
+## 攻略与社区
+
+登录后可保存攻略草稿、发布攻略、撰写社区帖子，或把本人已发布的攻略和已有足迹分享到社区。攻略工作区按账号隔离，社区只展示已发布的内容。帖子中的分享内容为发布时的副本，原始足迹和上传图片仍由所属账号访问。网站使用预置编辑推荐填充社区示例。示例的互动继续存于当前浏览器。
+
+| 操作 | 接口 |
+| --- | --- |
+| 读取本人攻略，保存草稿或已发布攻略 | `GET /api/guides`、`PUT /api/guides/{id}` |
+| 读取社区列表、关键词搜索及游标翻页 | `GET /api/community/posts`，参数 `section`、`q`、`after`、`limit` |
+| 保存本人帖子草稿，发布帖子 | `GET /api/community/drafts`、`PUT /api/community/drafts/{id}`、`PUT /api/community/posts/{id}` |
+| 读帖、点赞或取消、读取及提交评论 | `/api/community/posts/{id}` 及其 `/like`、`/comments` 子路径 |
+| 读取、设置和取消关注 | `GET /api/community/following`、`PUT` 或 `DELETE /api/community/following/{id}` |
+| 确认图片分帧上传并读取本人图片 | `POST`、`GET /api/travel-media/{id}`。已分享图片通过对应帖子读取 |
+
+演示时让两个账号连接同一套后端和 MySQL。A 在 Guides 保存并发布攻略，再从 Community 的分享菜单发布。B 刷新社区后搜索该攻略并评论，A 重新打开帖子即可读到评论。也可以由 A 分享一条带私有照片的足迹，B 能看到帖内照片，A 的原始足迹仍由 A 的账号访问。跨设备挑选并上传图片时，通过 HTTPS 打开前端。
+
 Use the wheel, drag the photos, or press the arrow keys to browse an endless loop of photos matching the current filters. Selecting a photo scrolls the reel to bring it to the right and opens its details.
 
 The gallery uses derived WebP thumbnails stored in `public/images/footprint-thumbs`. If the login carousel assets change, run `node scripts/generate-footprint-thumbnails.mjs` from this directory with FFmpeg installed and verify the one-to-one asset pairing. This command does not replace the login carousel files.

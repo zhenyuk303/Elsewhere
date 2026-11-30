@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { newTravelId } from '../travel/travelApi'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { CommunityAuthorProfile } from './CommunityAuthorProfile'
 import { CommunityComposer } from './CommunityComposer'
@@ -10,6 +11,8 @@ import { communityRepository, type CommunityDraft,
   type CommunityDraftFields, type CommunityLibrary, type CommunityPost, type CommunityRepository } from './communityData'
 import { browserCommunitySocial, communityAuthor,
   type CommunityComment, type CommunitySocial, type CommunitySocialRepository } from './communitySocial'
+import { serverCommunity } from './communityApi'
+import { useCommunityFeed } from './useCommunityFeed'
 import { editorialPosts } from './editorialPosts'
 import './community.css'
 
@@ -37,20 +40,24 @@ function matchesPost(post: CommunityPost, query: string) {
 }
 
 export function CommunityPage({ ownerId, username, repository = communityRepository, socialRepository = browserCommunitySocial,
-  messagesRepository }: {
+  messagesRepository, persistent = false }: {
   ownerId: number
   username: string
+  persistent?: boolean
   repository?: CommunityRepository
   socialRepository?: CommunitySocialRepository
   messagesRepository?: CommunityMessagesRepository
 }) {
-  const seedPosts = repository === communityRepository ? editorialPosts : noSeedPosts
+  const store = persistent ? serverCommunity : repository
+  const seedPosts = persistent || repository === communityRepository ? editorialPosts : noSeedPosts
   const [section, setSection] = useState<Section>('feed')
   const [library, setLibrary] = useState(emptyLibrary)
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState<{ start: number }>()
   const [feedBatch, setFeedBatch] = useState({ start: 0 })
   const [query, setQuery] = useState('')
+  const [revision, setRevision] = useState(0)
+  const feed = useCommunityFeed(section, query, revision, persistent)
   const [postLimit, setPostLimit] = useState(postPageSize)
   const [notice, setNotice] = useState('')
   const [reading, setReading] = useState<{ id: string; anchor: HTMLButtonElement }>()
@@ -59,6 +66,8 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   const [messageContactId, setMessageContactId] = useState<string>()
   const [social, setSocial] = useState(emptySocial)
   const [socialLoading, setSocialLoading] = useState(true)
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const pendingComment = useRef<{ post: string; body: string; replyTo?: string; id: string }>(undefined)
   const [socialError, setSocialError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -77,7 +86,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
       try {
         await Promise.allSettled(pendingLikes.current.values())
         if (!active) return
-        const data = await repository.list(ownerId)
+        const data = await store.list(ownerId)
         if (!active) return
         setLibrary(data)
         if (refresh) {
@@ -92,12 +101,21 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     }
     void loadLibrary()
     return () => { active = false }
-  }, [ownerId, refresh, repository, seedPosts])
+  }, [ownerId, refresh, store, seedPosts])
 
   useEffect(() => {
     let active = true
     setSocialLoading(true)
-    socialRepository.list(ownerId).then(data => {
+    async function loadSocial() {
+      const browser = await socialRepository.list(ownerId).catch(error => {
+        if (!persistent) throw error
+        return emptySocial
+      })
+      return persistent ? { ...browser, following: [
+        ...browser.following.filter(contact => !contact.id.startsWith('account:')), ...await serverCommunity.following(),
+      ] } : browser
+    }
+    loadSocial().then(data => {
       if (!active) return
       setSocial(data)
       setSocialError('')
@@ -107,7 +125,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
       if (active) setSocialLoading(false)
     })
     return () => { active = false }
-  }, [ownerId, socialRepository])
+  }, [ownerId, persistent, socialRepository])
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
@@ -120,15 +138,36 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     return animateCardEntrance(postGrid.current)
   }, [initialLoading, section, feedBatch])
 
-  const allPosts = [...library.posts, ...seedPosts]
-  const liked = new Set(library.likedIds)
-  const visible = section === 'mine' ? library.posts.filter(post => post.ownerId === ownerId)
+  const allPosts = [...(persistent ? feed.posts : library.posts), ...seedPosts]
+  const liked = new Set([...library.likedIds, ...feed.posts.filter(post => post.liked).map(post => post.id)])
+  const visible = section === 'mine' ? allPosts.filter(post => post.ownerId === ownerId)
     : section === 'likes' ? allPosts.filter(post => liked.has(post.id))
-    : section === 'search' ? (query.trim() ? allPosts.filter(post => matchesPost(post, query)) : [])
+    : section === 'search' ? (query.trim() ? allPosts.filter(post => post.ownerId !== null && persistent || matchesPost(post, query)) : [])
     : allPosts
-  const displayed = section === 'feed'
-    ? visible.slice(feedBatch.start, feedBatch.start + postPageSize)
-    : visible.slice(0, postLimit)
+  const displayed = persistent
+    ? [...visible.filter(post => post.ownerId !== null), ...visible.filter(post => post.ownerId === null).slice(0, postLimit)]
+    : section === 'feed' ? visible.slice(feedBatch.start, feedBatch.start + postPageSize) : visible.slice(0, postLimit)
+  const seedCount = visible.filter(post => post.ownerId === null).length
+  const currentPostId = persistent && openedPostIsReal(reading?.id) ? reading?.id : undefined
+
+  function openedPostIsReal(id: string | undefined) {
+    return allPosts.some(post => post.id === id && post.ownerId !== null)
+  }
+
+  useEffect(() => {
+    if (!currentPostId) return
+    const controller = new AbortController()
+    setCommentsLoading(true)
+    setSocialError('')
+    serverCommunity.comments(currentPostId, controller.signal).then(items => {
+      if (!controller.signal.aborted) setSocial(current => ({ ...current, comments: { ...current.comments, [currentPostId]: items } }))
+    }).catch(() => {
+      if (!controller.signal.aborted) setSocialError('Could not load comments.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setCommentsLoading(false)
+    })
+    return () => { controller.abort(); setCommentsLoading(false) }
+  }, [currentPostId])
   const openedPost = reading && allPosts.find(post => post.id === reading.id)
   const profileContact = authorProfile && communityAuthor(authorProfile.post)
   const profileFollowed = !!profileContact && social.following.some(contact => contact.id === profileContact.id)
@@ -136,10 +175,16 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
 
   async function toggleLike(id: string) {
     if (loading || pendingLikes.current.has(id)) return
-    const request = repository.toggleLike(ownerId, id)
+    const isRemote = persistent && openedPostIsReal(id)
+    const request = isRemote ? serverCommunity.setLike(id, !liked.has(id)) : repository.toggleLike(ownerId, id)
     pendingLikes.current.set(id, request)
     try {
       const isLiked = await request
+      if (isRemote) {
+        feed.like(id, isLiked)
+        setNotice('')
+        return
+      }
       setLibrary(current => ({ ...current,
         likedIds: isLiked ? [...new Set([...current.likedIds, id])] : current.likedIds.filter(likedId => likedId !== id) }))
       setNotice('')
@@ -169,14 +214,26 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     }
   }
 
-  function toggleFollow() {
+  async function toggleFollow() {
     if (socialLoading || !authorProfile || !profileContact || authorProfile.post.ownerId === ownerId) return
     const follow = !profileFollowed
+    if (persistent && profileContact.id.startsWith('account:')) {
+      setSocialLoading(true)
+      try {
+        await serverCommunity.setFollowing(profileContact.id, follow)
+        setSocialError('')
+      } catch {
+        setSocialError('Could not save this follow. Try again.')
+        return
+      } finally { setSocialLoading(false) }
+    }
     setSocial(current => {
       const others = current.following.filter(contact => contact.id !== profileContact.id)
       return { ...current, following: follow ? [profileContact, ...others] : others }
     })
-    void persistSocial(socialRepository.setFollowing(ownerId, profileContact, follow))
+    if (!persistent || !profileContact.id.startsWith('account:')) {
+      void persistSocial(socialRepository.setFollowing(ownerId, profileContact, follow))
+    }
   }
 
   function messageAuthor() {
@@ -188,18 +245,30 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
   }
 
-  function addComment(post: CommunityPost, body: string, replyTo?: string) {
+  async function addComment(post: CommunityPost, body: string, replyTo?: string) {
     const thread = social.comments[post.id] ?? noComments
     if (socialLoading || !body.trim() || (replyTo && (post.ownerId !== ownerId || !thread.some(comment => comment.id === replyTo && !comment.replyTo)))) return
+    if (persistent && post.ownerId !== null) {
+      const previous = pendingComment.current
+      const id = previous?.post === post.id && previous.body === body && previous.replyTo === replyTo ? previous.id : newTravelId()
+      pendingComment.current = { post: post.id, body, replyTo, id }
+      const saved = await serverCommunity.comment(post.id, id, body, replyTo)
+      pendingComment.current = undefined
+      setSocial(current => {
+        const items = current.comments[post.id] ?? noComments
+        return { ...current, comments: { ...current.comments, [post.id]: [...items.filter(item => item.id !== saved.id), saved] } }
+      })
+      return
+    }
     const comment: CommunityComment = {
-      id: crypto.randomUUID(), ownerId, author: username, body, createdAt: new Date().toISOString(), replyTo,
+      id: newTravelId(), ownerId, author: username, body, createdAt: new Date().toISOString(), replyTo,
     }
     setSocial(current => ({ ...current, comments: { ...current.comments, [post.id]: [...(current.comments[post.id] ?? noComments), comment] } }))
     void persistSocial(socialRepository.addComment(ownerId, post.id, comment))
   }
 
   async function saveDraft(fields: CommunityDraftFields, id?: string) {
-    const draft = await repository.saveDraft(ownerId, fields, id)
+    const draft = await store.saveDraft(ownerId, fields, id)
     return () => {
       setLibrary(current => ({ ...current, drafts: [draft, ...current.drafts.filter(item => item.id !== draft.id)] }))
       setNotice('Draft saved.')
@@ -207,11 +276,12 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   }
 
   async function publish(fields: CommunityDraftFields, id?: string) {
-    const post = await repository.publish(ownerId, username, fields, id)
+    const post = await store.publish(ownerId, username, fields, id)
     return () => {
       setLibrary(current => ({ ...current, drafts: current.drafts.filter(draft => draft.id !== id),
         posts: [post, ...current.posts] }))
-      setNotice('Post published in this browser.')
+      if (persistent) setRevision(value => value + 1)
+      setNotice(persistent ? 'Post published.' : 'Post published in this browser.')
     }
   }
 
@@ -221,8 +291,11 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
       {section === 'feed' && <button type="button" className="community-refresh" disabled={loading}
         aria-label="Refresh posts" title="Refresh posts" onClick={() => {
           setNotice('')
-          setLoading(true)
-          setRefresh({ start: feedBatch.start + displayed.length })
+          if (persistent) setRevision(value => value + 1)
+          else {
+            setLoading(true)
+            setRefresh({ start: feedBatch.start + displayed.length })
+          }
         }}>
         <CommunityIcon name="refresh" />
       </button>}
@@ -241,7 +314,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
       ))}
     </nav>
     <div className="community-workspace">
-      {section === 'messages' ? <CommunityMessages ownerId={ownerId} followed={social.following} initialContactId={messageContactId}
+      {section === 'messages' ? <CommunityMessages ownerId={ownerId} followed={persistent ? social.following.filter(contact => !contact.id.startsWith('account:')) : social.following} initialContactId={messageContactId}
         repository={messagesRepository} /> : (
         <>
           {section === 'mine' && (
@@ -257,7 +330,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
             <div className="community-toolbar community-search-toolbar" role="search">
               <label className="community-search">
                 <span className="community-sr-only">Search community posts</span>
-                <input ref={search} type="search" value={query} placeholder="Search by title, place or author"
+                <input ref={search} type="search" value={query} maxLength={160} placeholder="Search by title, place or author"
                   onChange={event => { setQuery(event.target.value); setPostLimit(postPageSize) }} />
                 <CommunityIcon name="search" />
               </label>
@@ -287,7 +360,13 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
                     priority={index < 6}
                     onLike={id => void toggleLike(id)} onOpen={(id, anchor) => setReading({ id, anchor })} />)}
                 </div>
-                {section !== 'feed' && visible.length > postPageSize && <div className="community-pager">
+                {persistent && (feed.hasMore || seedCount > postLimit) && <div className="community-pager">
+                  <button type="button" aria-controls="community-post-grid" disabled={feed.loadingMore} onClick={() => {
+                    if (feed.hasMore) void feed.loadMore()
+                    else setPostLimit(value => value + postPageSize)
+                  }}>Show more posts</button>
+                </div>}
+                {!persistent && section !== 'feed' && visible.length > postPageSize && <div className="community-pager">
                   <p role="status">{displayed.length} of {visible.length} posts</p>
                   {displayed.length < visible.length && <button type="button" aria-controls="community-post-grid" onClick={event => {
                     setPostLimit(postLimit + postPageSize)
@@ -300,7 +379,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
               </>
             ) : (
               <p className="community-empty">
-                {loading ? 'Loading posts…' : section === 'mine' ? 'Your published posts will appear here.'
+                {loading || feed.pending ? 'Loading posts…' : section === 'mine' ? 'Your published posts will appear here.'
                   : section === 'likes' ? 'Tap a heart to keep a post here.'
                   : section === 'feed' ? 'No posts yet.'
                   : query.trim() ? 'No posts match your search.' : 'Find posts by title, place or author.'}
@@ -310,21 +389,21 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
         </>
       )}
     </div>
-    <p className={notice ? 'community-notice' : 'community-sr-only'} role="status">{notice}</p>
+    <p className={notice || feed.error ? 'community-notice' : 'community-sr-only'} role="status">{notice || feed.error}</p>
     {reading && openedPost && <CommunityPostReader key={openedPost.id} post={openedPost} anchor={reading.anchor}
       liked={liked.has(openedPost.id)} loading={loading} onLike={id => void toggleLike(id)}
       comments={social.comments[openedPost.id] ?? noComments} canReply={openedPost.ownerId === ownerId}
-      socialLoading={socialLoading} socialError={socialError}
+      socialLoading={socialLoading || (!!currentPostId && commentsLoading)} socialError={socialError}
       onOpenAuthor={(post, anchor) => setAuthorProfile({ post, anchor })}
       onComment={(body, replyTo) => addComment(openedPost, body, replyTo)}
       onDismiss={() => { restoreFocus(reading.anchor); setReading(undefined) }} />}
     {authorProfile && profileContact && <CommunityAuthorProfile contact={profileContact} anchor={authorProfile.anchor}
       own={authorProfile.post.ownerId === ownerId} followed={profileFollowed} loading={socialLoading} error={socialError}
       posts={allPosts.filter(post => communityAuthor(post).id === profileContact.id)}
-      onFollow={toggleFollow} onMessage={messageAuthor}
+      onFollow={() => void toggleFollow()} onMessage={persistent && profileContact.id.startsWith('account:') ? undefined : messageAuthor}
       onPost={id => setReading(current => current && { ...current, id })}
       onDismiss={() => setAuthorProfile(undefined)} />}
-    {composer && <CommunityComposer ownerId={ownerId} anchor={composer.anchor} draft={composer.draft} repository={repository}
+    {composer && <CommunityComposer ownerId={ownerId} anchor={composer.anchor} draft={composer.draft} repository={store} persistent={persistent}
       onDismiss={dismissComposer} onSaveDraft={saveDraft} onPublish={publish} />}
   </section>
 }

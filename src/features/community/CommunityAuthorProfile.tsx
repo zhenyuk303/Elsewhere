@@ -14,7 +14,7 @@ export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, 
   loading: boolean
   error: string
   onFollow: () => void
-  onMessage: () => void
+  onMessage?: () => void
   onPost: (postId: string) => void
   onDismiss: () => void
 }) {
@@ -34,7 +34,7 @@ export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, 
           <button type="button" className="community-follow" data-followed={followed} disabled={loading} onClick={onFollow}>
             {followed ? 'Unfollow' : 'Follow'}
           </button>
-          {followed && <button type="button" className="community-message-author" disabled={loading} onClick={() => close(onMessage)}>Message</button>}
+          {followed && onMessage && <button type="button" className="community-message-author" disabled={loading} onClick={() => close(onMessage)}>Message</button>}
         </div>}
         {error && <p className="community-social-error" role="status">{error}</p>}
       </header>

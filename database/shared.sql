@@ -97,6 +97,69 @@ CREATE TABLE IF NOT EXISTS footprint_upload_frames (
   CONSTRAINT fk_footprint_upload_frame FOREIGN KEY (upload_id) REFERENCES footprint_upload_sessions(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS travel_media (
+  id CHAR(36) PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  media_type VARCHAR(30) NOT NULL,
+  payload MEDIUMBLOB NOT NULL,
+  expires_at TIMESTAMP(3),
+  CONSTRAINT fk_travel_media_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_travel_media_expiry (expires_at)
+);
+
+CREATE TABLE IF NOT EXISTS travel_guides (
+  user_id BIGINT NOT NULL,
+  id VARCHAR(128) NOT NULL,
+  content LONGTEXT NOT NULL,
+  published BOOLEAN NOT NULL,
+  updated_at TIMESTAMP(3) NOT NULL,
+  PRIMARY KEY (user_id, id),
+  CONSTRAINT fk_travel_guide_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_posts (
+  seq BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  id CHAR(36) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  content LONGTEXT NOT NULL,
+  search_text LONGTEXT NOT NULL,
+  updated_at TIMESTAMP(3) NOT NULL,
+  published_at TIMESTAMP(3),
+  CONSTRAINT fk_community_post_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_community_post_feed (published_at, seq),
+  INDEX idx_community_post_owner (user_id, updated_at)
+);
+
+CREATE TABLE IF NOT EXISTS community_comments (
+  seq BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  id CHAR(36) NOT NULL UNIQUE,
+  post_id CHAR(36) NOT NULL,
+  user_id BIGINT NOT NULL,
+  reply_to CHAR(36),
+  body VARCHAR(2000) NOT NULL,
+  created_at TIMESTAMP(3) NOT NULL,
+  CONSTRAINT fk_community_comment_post FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_community_comment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_community_comment_thread (post_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS community_likes (
+  user_id BIGINT NOT NULL,
+  post_id CHAR(36) NOT NULL,
+  PRIMARY KEY (user_id, post_id),
+  INDEX idx_community_like_post (post_id),
+  CONSTRAINT fk_community_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_community_like_post FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_follows (
+  user_id BIGINT NOT NULL,
+  followed_id BIGINT NOT NULL,
+  PRIMARY KEY (user_id, followed_id),
+  CONSTRAINT fk_community_follow_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_community_follow_author FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 START TRANSACTION;
 SELECT id FROM users WHERE username_key = @shared_owner_username FOR UPDATE;
 INSERT INTO footprints (id,user_id,province,city,photo_date,note,themes,image_path,image_data,image_type,created_at,updated_at)

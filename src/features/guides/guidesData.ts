@@ -33,6 +33,7 @@ export type GuideDraft = {
 export type Guide = GuideDraft & { id: string }
 
 export interface GuideRepository {
+  newId?(): string
   list(ownerId: number): Promise<Guide[]>
   save(ownerId: number, draft: GuideDraft, guideId?: string): Promise<Guide>
 }

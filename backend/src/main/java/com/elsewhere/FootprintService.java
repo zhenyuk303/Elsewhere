@@ -225,7 +225,7 @@ public class FootprintService {
         };
     }
 
-    private static boolean validUploadedImage(BinaryImage image) {
+    static boolean validUploadedImage(BinaryImage image) {
         if (!validSignature(image.type, image.data)) return false;
         if (image.type.equals("image/webp")) return validWebp(image.data);
         try (var input = new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(image.data))) {
