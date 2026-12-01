@@ -1,9 +1,9 @@
-export function animateCardEntrance(grid: HTMLElement | null) {
+export function animateCardEntrance(grid: HTMLElement | null, cardSelector?: string) {
   if (!grid) return
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
   if (reducedMotion?.matches) return
 
-  const cards = Array.from(grid.children)
+  const cards = Array.from(grid.children).filter(card => !cardSelector || card.matches(cardSelector))
   const stagger = Math.min(65, 480 / Math.max(1, cards.length - 1))
   const animations = cards.map((card, index) => card.animate?.([
     { opacity: 0, transform: 'translateY(16px) scale(.965)' },

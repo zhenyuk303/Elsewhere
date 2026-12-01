@@ -3,6 +3,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { App } from './App'
 import { authenticate, currentUser, logout } from './features/auth/authApi'
 import { serverFootprints } from './features/footprints/footprintsApi'
+import { serverGuides } from './features/guides/guidesApi'
 import {
   SUBPAGE_EXIT_MS,
   HOME_SUBPAGE_EXIT_MS,
@@ -477,6 +478,32 @@ describe('App', () => {
     expect(opening).toBeInTheDocument()
     await act(async () => { vi.advanceTimersByTime(SUBPAGE_EXIT_MS) })
     expect(screen.getByRole('heading', { name: 'FIND YOUR ELSEWHERE' })).toBeInTheDocument()
+  })
+
+  it('returns from the planner to Guides and carries a complete plan into the existing editor', async () => {
+    const saveGuide = vi.spyOn(serverGuides, 'save')
+    try {
+      await renderAuthenticatedHomepage()
+      fireEvent.click(screen.getByRole('button', { name: 'Guides' }))
+      await act(async () => { vi.advanceTimersByTime(HOME_SUBPAGE_EXIT_MS) })
+
+      fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
+      expect(screen.getByRole('heading', { level: 1, name: 'AI Travel Planner' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Guides' }))
+      expect(screen.getByRole('heading', { level: 1, name: 'Guides' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save to Guides' }))
+      const editor = within(screen.getByRole('dialog'))
+      expect(editor.getByRole('textbox', { name: 'Title' })).toHaveValue('Beijing in 3 Days')
+      const guideText = editor.getByLabelText<HTMLTextAreaElement>('Guide text').value
+      expect(guideText).toMatch(/Day 1[\s\S]+Forbidden City[\s\S]+Day 2[\s\S]+Temple of Heaven[\s\S]+Day 3[\s\S]+Mutianyu Great Wall/)
+      expect(editor.getByRole('button', { name: 'Save draft' })).toBeInTheDocument()
+      expect(saveGuide).not.toHaveBeenCalled()
+    } finally {
+      saveGuide.mockRestore()
+    }
   })
 
   it('opens the latest requested page and preserves navigation between Guides and Footprints', async () => {

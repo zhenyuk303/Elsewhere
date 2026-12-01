@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuidesPage } from './GuidesPage'
-import { sampleGuides, type GuideDraft } from './guidesData'
+import { sampleGuides, type Guide, type GuideDraft } from './guidesData'
 
 it('staggers card entrances within the shared delay cap and honors reduced motion', () => {
   const cancel = vi.fn()
@@ -33,6 +33,26 @@ it('staggers card entrances within the shared delay cap and honors reduced motio
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('keeps a planner draft saved while the initial guides list is still loading', async () => {
+  const initialDraft: GuideDraft = {
+    title: 'A new weekend plan', province: 'Beijing', city: 'Beijing', place: 'Beijing',
+    body: 'Day 1\nWalk around the old city.', photos: [], status: 'draft',
+  }
+  let finishList!: (guides: Guide[]) => void
+  const initialList = new Promise<Guide[]>(resolve => { finishList = resolve })
+  const repository = {
+    list: () => initialList,
+    save: async (_ownerId: number, draft: GuideDraft) => ({ ...draft, id: 'planned-weekend' }),
+  }
+  render(<GuidesPage ownerId={1} repository={repository} initialDraft={initialDraft} />)
+
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save draft' })) })
+  await act(async () => { finishList(sampleGuides) })
+
+  const drafts = within(await screen.findByRole('list', { name: 'Saved drafts' }))
+  expect(drafts.getByRole('button', { name: 'Edit draft: A new weekend plan' })).toBeVisible()
 })
 
 it('keeps an unfinished guide in drafts until its itinerary is ready to publish', async () => {

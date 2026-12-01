@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AssistantConversation, useAssistantConversation } from '../assistant/AssistantConversation'
 import { newTravelId } from '../travel/travelApi'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { CommunityAuthorProfile } from './CommunityAuthorProfile'
@@ -39,15 +40,21 @@ function matchesPost(post: CommunityPost, query: string) {
   return query.trim().normalize('NFKC').toLowerCase().split(/\s+/).every(term => searchable.includes(term))
 }
 
-export function CommunityPage({ ownerId, username, repository = communityRepository, socialRepository = browserCommunitySocial,
-  messagesRepository, persistent = false }: {
+type CommunityPageProps = {
   ownerId: number
   username: string
   persistent?: boolean
   repository?: CommunityRepository
   socialRepository?: CommunitySocialRepository
   messagesRepository?: CommunityMessagesRepository
-}) {
+}
+
+export function CommunityPage(props: CommunityPageProps) {
+  return <CommunityWorkspace key={`${props.ownerId}:${!!props.persistent}`} {...props} />
+}
+
+function CommunityWorkspace({ ownerId, username, repository = communityRepository, socialRepository = browserCommunitySocial,
+  messagesRepository, persistent = false }: CommunityPageProps) {
   const store = persistent ? serverCommunity : repository
   const seedPosts = persistent || repository === communityRepository ? editorialPosts : noSeedPosts
   const [section, setSection] = useState<Section>('feed')
@@ -56,6 +63,9 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   const [refresh, setRefresh] = useState<{ start: number }>()
   const [feedBatch, setFeedBatch] = useState({ start: 0 })
   const [query, setQuery] = useState('')
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const conversation = useAssistantConversation()
+  const showAssistant = section === 'search' && assistantOpen
   const [revision, setRevision] = useState(0)
   const feed = useCommunityFeed(section, query, revision, persistent)
   const [postLimit, setPostLimit] = useState(postPageSize)
@@ -72,6 +82,8 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  const assistantToggle = useRef<HTMLButtonElement>(null)
+  const assistantTitle = useRef<HTMLHeadingElement>(null)
   const postGrid = useRef<HTMLDivElement>(null)
   const pendingLikes = useRef(new Map<string, Promise<boolean>>())
   const initialLoading = loading && !refresh
@@ -131,6 +143,10 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     if (scroll.current) scroll.current.scrollTop = 0
     if (section === 'search') search.current?.focus({ preventScroll: true })
   }, [section])
+
+  useEffect(() => {
+    if (showAssistant) assistantTitle.current?.focus({ preventScroll: true })
+  }, [showAssistant])
 
   useLayoutEffect(() => {
     if (initialLoading || section !== 'feed') return
@@ -200,6 +216,11 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
     else heading.current?.focus({ preventScroll: true })
   }
 
+  function closeAssistant() {
+    setAssistantOpen(false)
+    assistantToggle.current?.focus({ preventScroll: true })
+  }
+
   function dismissComposer() {
     if (composer) restoreFocus(composer.anchor)
     setComposer(undefined)
@@ -239,6 +260,7 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   function messageAuthor() {
     if (!profileContact || !profileFollowed) return
     setMessageContactId(profileContact.id)
+    setAssistantOpen(false)
     setSection('messages')
     setReading(undefined)
     setNotice('')
@@ -286,26 +308,14 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
   }
 
   return <section className="community-page" aria-labelledby="community-title">
-    <header className="community-heading">
-      <h1 id="community-title" tabIndex={-1} ref={heading}>{label}</h1>
-      {section === 'feed' && <button type="button" className="community-refresh" disabled={loading}
-        aria-label="Refresh posts" title="Refresh posts" onClick={() => {
-          setNotice('')
-          if (persistent) setRevision(value => value + 1)
-          else {
-            setLoading(true)
-            setRefresh({ start: feedBatch.start + displayed.length })
-          }
-        }}>
-        <CommunityIcon name="refresh" />
-      </button>}
-    </header>
+    <h1 id="community-title" className="community-sr-only" tabIndex={-1} ref={heading}>{label}</h1>
     <nav className="community-rail" aria-label="Community navigation">
       {sections.map(option => (
         <button type="button" key={option.id} className="community-rail-item"
           aria-label={option.label} aria-pressed={section === option.id} title={option.label}
           onClick={() => {
             if (option.id !== section) setPostLimit(postPageSize)
+            if (option.id !== 'search') setAssistantOpen(false)
             setSection(option.id)
             setNotice('')
           }}>
@@ -313,17 +323,31 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
         </button>
       ))}
     </nav>
-    <div className="community-workspace">
+    <div className={showAssistant ? 'community-workspace community-workspace--with-assistant' : 'community-workspace'}>
       {section === 'messages' ? <CommunityMessages ownerId={ownerId} followed={persistent ? social.following.filter(contact => !contact.id.startsWith('account:')) : social.following} initialContactId={messageContactId}
         repository={messagesRepository} /> : (
         <>
-          {section === 'mine' && (
+          {(section === 'feed' || section === 'mine') && (
             <div className="community-toolbar">
-              <button type="button" className="community-add" aria-label="New post" disabled={loading}
-                onClick={event => setComposer({ anchor: event.currentTarget })}>
-                <CommunityIcon name="plus" />
-                <span>New post</span>
-              </button>
+              {section === 'feed' ? (
+                <button type="button" className="community-refresh" disabled={loading}
+                  aria-label="Refresh posts" title="Refresh posts" onClick={() => {
+                    setNotice('')
+                    if (persistent) setRevision(value => value + 1)
+                    else {
+                      setLoading(true)
+                      setRefresh({ start: feedBatch.start + displayed.length })
+                    }
+                  }}>
+                  <CommunityIcon name="refresh" />
+                </button>
+              ) : (
+                <button type="button" className="community-add" aria-label="New post" disabled={loading}
+                  onClick={event => setComposer({ anchor: event.currentTarget })}>
+                  <CommunityIcon name="plus" />
+                  <span>New post</span>
+                </button>
+              )}
             </div>
           )}
           {section === 'search' && (
@@ -334,8 +358,30 @@ export function CommunityPage({ ownerId, username, repository = communityReposit
                   onChange={event => { setQuery(event.target.value); setPostLimit(postPageSize) }} />
                 <CommunityIcon name="search" />
               </label>
-              <button type="button" className="community-search-ai" title="AI assistant requires a backend connection" disabled>AI assistant</button>
+              <button type="button" className="ai-assistant-button community-search-ai" ref={assistantToggle}
+                aria-expanded={showAssistant} aria-controls={showAssistant ? 'community-search-assistant' : undefined}
+                onClick={() => showAssistant ? closeAssistant() : setAssistantOpen(true)}>AI assistant</button>
             </div>
+          )}
+          {showAssistant && (
+            <aside id="community-search-assistant" className="community-search-assistant" aria-labelledby="community-assistant-title"
+              onKeyDown={event => {
+                if (event.key === 'Escape') closeAssistant()
+              }}>
+              <header className="community-assistant-heading">
+                <h2 id="community-assistant-title" ref={assistantTitle} tabIndex={-1}>AI Assistant</h2>
+                <button type="button" className="community-assistant-new" onClick={conversation.reset}>New Chat</button>
+                <button type="button" className="community-assistant-close" aria-label="Close AI assistant" onClick={closeAssistant}>
+                  <CommunityIcon name="close" />
+                </button>
+              </header>
+              <AssistantConversation conversation={conversation} inputPlaceholder="Ask about community posts">
+                <section className="community-assistant-related" aria-labelledby="community-assistant-related-title">
+                  <h3 id="community-assistant-related-title">Related posts</h3>
+                  <p>No related posts yet.</p>
+                </section>
+              </AssistantConversation>
+            </aside>
           )}
           <div className="community-scroll" ref={scroll} role="region" aria-label={section === 'search' ? 'Search results' : 'Posts'} aria-busy={loading} tabIndex={0}>
             {section === 'mine' && library.drafts.length > 0 && (

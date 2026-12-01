@@ -1,0 +1,374 @@
+.planner-page {
+  --planner-top: calc(var(--home-nav-top, 10px) + clamp(36px, 3.5vw, 68px) + 20px);
+  --planner-bottom: max(16px, env(safe-area-inset-bottom));
+  --planner-ink: #202630;
+  --planner-muted: #575e62;
+  --planner-line: rgb(35 48 104 / 17%);
+  --planner-surface: #faf8f3;
+  --planner-day-one: #4e65a1;
+  --planner-day-two: #427c88;
+  --planner-day-three: #5a7c60;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100svh;
+  min-height: 590px;
+  padding: var(--planner-top) var(--home-edge-gutter, 16px) var(--planner-bottom);
+  color: var(--planner-ink);
+}
+
+.planner-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 5px 0 0;
+  border: 0;
+  background: none;
+  color: var(--elsewhere-indigo);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.planner-back:hover { text-decoration: underline; }
+
+.planner-page svg:not(.planner-map-illustration) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.planner-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: clamp(12px, 1.7vw, 24px);
+}
+
+.planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.planner-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--planner-line);
+  border-radius: 7px;
+  background: var(--planner-surface);
+  color: var(--elsewhere-indigo);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.planner-button:hover:not(:disabled) { background: #eeece6; }
+
+.planner-button--primary {
+  border-color: var(--elsewhere-indigo);
+  background: var(--elsewhere-indigo);
+  color: var(--elsewhere-warm);
+}
+
+.planner-button--primary:hover:not(:disabled) { background: #19244f; }
+
+.planner-button--small {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: .78rem;
+}
+
+.planner-button:disabled {
+  color: var(--planner-muted);
+  opacity: .68;
+  cursor: default;
+}
+
+.planner-page :is(button, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--elsewhere-indigo);
+  outline-offset: 2px;
+}
+
+.planner-workspace {
+  display: grid;
+  grid-template-columns:
+    minmax(var(--planner-assistant-min), var(--planner-assistant-width))
+    16px
+    minmax(var(--planner-plan-min), var(--planner-plan-width))
+    16px
+    minmax(var(--planner-map-min), var(--planner-map-width));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.planner-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--planner-line);
+  border-radius: 12px;
+  background: var(--planner-surface);
+}
+
+.planner-panel-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 57px;
+  padding: 8px clamp(10px, 1.1vw, 18px);
+  border-bottom: 1px solid var(--planner-line);
+  color: var(--elsewhere-indigo);
+}
+
+.planner-panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 680;
+}
+
+.planner-divider {
+  position: relative;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.planner-divider::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 30px;
+  border-radius: 4px;
+  background: rgb(35 48 104 / 29%);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+.planner-divider:is(:hover, :focus-visible, :active)::before { background: var(--elsewhere-indigo); }
+.planner-page .planner-divider:focus-visible { outline-offset: -2px; }
+
+.planner-assistant .assistant-conversation__scroll {
+  padding: clamp(10px, 1.15vw, 18px);
+  background: rgb(35 48 104 / 3%);
+  scrollbar-color: rgb(35 48 104 / 32%) transparent;
+  scrollbar-width: thin;
+}
+
+.planner-example-chat {
+  display: grid;
+  gap: 14px;
+  margin-block-end: 14px;
+  color: var(--planner-ink);
+  font-size: .825rem;
+  line-height: 1.52;
+}
+
+.planner-example-request {
+  margin: 0;
+  margin-inline-start: clamp(6px, 2vw, 24px);
+  padding: 11px 12px;
+  border: 1px solid rgb(35 48 104 / 8%);
+  border-radius: 9px 9px 3px 9px;
+  background: #e9ebf3;
+}
+
+.planner-trip-overview {
+  display: grid;
+  gap: 12px;
+  padding: clamp(10px, 1.1vw, 17px);
+  border: 1px solid rgb(35 48 104 / 12%);
+  border-radius: 9px;
+  background: var(--planner-surface);
+}
+
+.planner-trip-overview h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-block-end: 9px;
+  border-block-end: 1px solid rgb(35 48 104 / 10%);
+  color: var(--elsewhere-indigo);
+  font-size: .95rem;
+}
+
+.planner-trip-overview h4 {
+  margin: 0 0 4px;
+  color: var(--elsewhere-indigo);
+  font-size: .83rem;
+}
+
+.planner-trip-overview p { margin: 0; }
+.planner-trip-overview ul { display: grid; gap: 6px; margin: 0; padding-inline-start: 17px; }
+.planner-trip-overview li::marker { color: var(--planner-day-one); }
+
+.planner-editing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 12px 12px 0;
+  padding-inline-start: 9px;
+  border: 1px solid var(--planner-line);
+  border-radius: 6px;
+  background: #e9eaf2;
+  color: var(--elsewhere-indigo);
+  font-size: .82rem;
+  font-weight: 640;
+}
+
+.planner-editing button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.planner-itinerary-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(15px, 1.6vw, 26px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(35 48 104 / 34%) transparent;
+  scrollbar-width: thin;
+}
+
+.planner-page .planner-itinerary-scroll:focus-visible { outline-offset: -3px; }
+
+.planner-itinerary-heading p {
+  margin: 0 0 6px;
+  color: var(--planner-muted);
+  font-size: .84rem;
+}
+
+.planner-itinerary-heading h3 {
+  margin: 0;
+  color: var(--elsewhere-indigo);
+  font: 500 clamp(1.8rem, 2.7vw, 3.4rem)/1.05 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.04em;
+}
+
+.planner-day-overview { margin-block-start: 19px; }
+
+.planner-day-overview h3,
+.planner-itinerary-scroll .guides-itinerary > h3 {
+  margin: 0 0 9px;
+  color: var(--elsewhere-indigo);
+  font-size: .93rem;
+}
+
+.planner-day-overview ol {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planner-day-overview li,
+.planner-itinerary-scroll .guides-day { --planner-day-accent: var(--planner-day-one); }
+
+.planner-day-overview li:nth-child(2),
+.planner-itinerary-scroll .guides-day:nth-of-type(2) { --planner-day-accent: var(--planner-day-two); }
+
+.planner-day-overview li:nth-child(3),
+.planner-itinerary-scroll .guides-day:nth-of-type(3) { --planner-day-accent: var(--planner-day-three); }
+
+.planner-day-overview li {
+  padding: 8px 11px 9px;
+  border: 1px solid rgb(35 48 104 / 11%);
+  border-inline-start: 3px solid var(--planner-day-accent);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 54%);
+}
+
+.planner-day-summary-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0 0 3px;
+  color: var(--planner-ink);
+  font-size: .835rem;
+  font-weight: 650;
+}
+
+.planner-day-summary-title strong { color: var(--planner-day-accent); }
+
+.planner-day-summary-stops {
+  margin: 0;
+  color: var(--planner-muted);
+  font-size: .815rem;
+  line-height: 1.45;
+}
+
+.planner-itinerary-scroll .guides-itinerary { margin-top: 22px; }
+
+.planner-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.planner-itinerary-scroll .guides-day { padding: 16px 0; }
+.planner-itinerary-scroll .guides-day h4 { color: var(--planner-day-accent); }
+
+@media (max-width: 900px) {
+  .planner-page {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .planner-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 14px;
+  }
+
+  .planner-divider { display: none; }
+  .planner-assistant { height: 18rem; }
+  .planner-assistant .assistant-conversation__composer input { font-size: 1rem; }
+  .planner-assistant .assistant-conversation__composer input::placeholder { font-size: .875rem; }
+  .planner-itinerary-scroll { max-height: 38rem; }
+}
+
+@media (max-width: 760px) {
+  .planner-page { --planner-top: calc(var(--home-nav-top, 10px) + 94px); }
+}

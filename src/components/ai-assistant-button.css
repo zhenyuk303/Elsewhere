@@ -1,0 +1,20 @@
+.ai-assistant-button {
+  flex: none;
+  min-height: 42px;
+  padding-inline: 12px;
+  border: 1px solid rgb(35 48 104 / 16%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 56%);
+  color: var(--elsewhere-indigo);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ai-assistant-button:enabled { cursor: pointer; }
+.ai-assistant-button:enabled:hover { background: white; }
+
+@media (max-width: 460px) {
+  .ai-assistant-button { padding-inline: 8px; }
+}

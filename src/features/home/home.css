@@ -33,22 +33,22 @@ body.home-view {
   pointer-events: auto;
 }
 
-.homepage.homepage--guides {
+.homepage:is(.homepage--guides, .homepage--planner) {
   position: relative;
   inset: auto;
   overflow: visible;
   background: var(--elsewhere-warm);
 }
 
-.homepage--guides .homepage-warm-reveal {
+:is(.homepage--guides, .homepage--planner) .homepage-warm-reveal {
   position: static;
 }
 
-.homepage--guides .homepage-nav-action[aria-current='page']::after {
+:is(.homepage--guides, .homepage--planner) .homepage-nav-action[aria-current='page']::after {
   transform: scaleX(1);
 }
 
-.homepage--guides .homepage-nav button:focus-visible {
+:is(.homepage--guides, .homepage--planner) .homepage-nav button:focus-visible {
   outline: 2px solid var(--elsewhere-indigo);
   outline-offset: 3px;
 }

@@ -35,6 +35,54 @@ it('leaves the feed empty for an account without posts', async () => {
   expect(screen.queryByRole('button', { name: /^Read / })).not.toBeInTheDocument()
 })
 
+it('keeps the Community heading for screen readers and removes the feed AI button', async () => {
+  render(<CommunityPage ownerId={99} username="Traveler" />)
+  await screen.findByText('No posts yet.')
+
+  expect(screen.queryByRole('button', { name: 'AI assistant' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Community', level: 1 })).toHaveClass('community-sr-only')
+  expect(screen.getByRole('button', { name: 'Refresh posts' })).toBeEnabled()
+})
+
+it('keeps the search query and results while opening, closing, and restarting the assistant', async () => {
+  render(<CommunityPage ownerId={12} username="Travel Writer" />)
+  await screen.findByRole('button', { name: 'Read A walk by the lake' })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  const search = screen.getByRole('searchbox', { name: 'Search community posts' })
+  fireEvent.change(search, { target: { value: 'Guilin' } })
+  const results = screen.getByRole('region', { name: 'Search results' })
+  results.scrollTop = 120
+
+  const toggle = screen.getByRole('button', { name: 'AI assistant' })
+  expect(toggle).toBeEnabled()
+  fireEvent.click(toggle)
+  const assistant = within(screen.getByRole('complementary', { name: 'AI Assistant' }))
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(assistant.getByRole('heading', { name: 'Related posts' })).toBeVisible()
+  const message = assistant.getByRole('textbox', { name: 'Message' })
+  fireEvent.change(message, { target: { value: 'Find quiet riverside walks.' } })
+  fireEvent.click(assistant.getByRole('button', { name: 'Send' }))
+  expect(assistant.getByText('Find quiet riverside walks.')).toBeVisible()
+  fireEvent.change(message, { target: { value: 'Also find cafés.' } })
+
+  fireEvent.click(assistant.getByRole('button', { name: 'Close AI assistant' }))
+  expect(screen.queryByRole('complementary', { name: 'AI Assistant' })).not.toBeInTheDocument()
+  expect(toggle).toHaveFocus()
+  expect(search).toHaveValue('Guilin')
+  expect(within(results).getByRole('button', { name: 'Read At the bend in Guilin' })).toBeVisible()
+  expect(results.scrollTop).toBe(120)
+
+  fireEvent.click(toggle)
+  const reopened = within(screen.getByRole('complementary', { name: 'AI Assistant' }))
+  expect(reopened.getByText('Find quiet riverside walks.')).toBeVisible()
+  expect(reopened.getByRole('textbox', { name: 'Message' })).toHaveValue('Also find cafés.')
+  fireEvent.click(reopened.getByRole('button', { name: 'New Chat' }))
+  expect(reopened.queryByText('Find quiet riverside walks.')).not.toBeInTheDocument()
+  expect(reopened.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+  expect(search).toHaveValue('Guilin')
+  expect(within(results).getByRole('button', { name: 'Read At the bend in Guilin' })).toBeVisible()
+})
+
 it('reloads the posts without clearing the visible feed and can retry after an error', async () => {
   const list = vi.spyOn(communityRepository, 'list')
   try {

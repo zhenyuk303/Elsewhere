@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AiAssistantButton } from '../../components/AiAssistantButton'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuideEditor } from './GuideEditor'
 import { GuideItinerary } from './GuideItinerary'
@@ -11,12 +12,19 @@ function matchesGuide(guide: Guide, province: string, query: string) {
   return query.trim().normalize('NFKC').toLowerCase().split(/\s+/).every(word => text.includes(word))
 }
 
-export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId: number; repository?: GuideRepository }) {
+export function GuidesPage({ ownerId, repository = guideRepository, initialDraft, onOpenPlanner }: {
+  ownerId: number
+  repository?: GuideRepository
+  initialDraft?: GuideDraft
+  onOpenPlanner?: () => void
+}) {
   const [guides, setGuides] = useState(sampleGuides)
   const [province, setProvince] = useState('')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
-  const [editor, setEditor] = useState<{ anchor: HTMLButtonElement; guide?: Guide }>()
+  const [editor, setEditor] = useState<{ anchor: HTMLButtonElement | null; draft?: GuideDraft; guideId?: string } | undefined>(
+    () => initialDraft ? { anchor: null, draft: initialDraft } : undefined,
+  )
   const newGuideId = useRef<string | undefined>(undefined)
   const [showDrafts, setShowDrafts] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -26,14 +34,15 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
   const reader = useRef<HTMLElement>(null)
   const readerScroll = useRef<HTMLDivElement>(null)
   const addGuide = useRef<HTMLButtonElement>(null)
+  const initialLoad = useRef<Promise<void> | null>(null)
 
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true })
-  }, [])
+    if (!initialDraft) heading.current?.focus({ preventScroll: true })
+  }, [initialDraft])
 
   useEffect(() => {
     let active = true
-    repository.list(ownerId).then(records => {
+    initialLoad.current = repository.list(ownerId).then(records => {
       if (active) setGuides(records)
     }).catch(() => {
       if (active) setNotice('Saved guides could not be loaded. You can still browse the examples.')
@@ -69,13 +78,14 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
     newGuideId.current = undefined
     requestAnimationFrame(() => {
       if (anchor?.isConnected) anchor.focus({ preventScroll: true })
-      else addGuide.current?.focus({ preventScroll: true })
+      else (addGuide.current?.disabled ? heading.current : addGuide.current)?.focus({ preventScroll: true })
     })
   }
 
   async function saveGuide(draft: GuideDraft) {
-    const existing = editor?.guide
-    const existingId = existing?.id
+    // A plan can open the editor before the incoming list has finished loading.
+    await initialLoad.current
+    const existingId = editor?.guideId
     const id = existingId ?? (repository.newId ? (newGuideId.current ??= repository.newId()) : undefined)
     const saved = await repository.save(ownerId, draft, id)
     return () => {
@@ -92,7 +102,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
         setQuery('')
       }
       setSelectedId(saved.id)
-      setNotice(existing && existing.status !== 'draft'
+      setNotice(existingId && editor?.draft?.status !== 'draft'
         ? 'Changes saved in this browser.'
         : 'Guide published in this browser.')
     }
@@ -119,7 +129,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
             <input type="search" placeholder="Search guides" value={query}
               onChange={event => setQuery(event.target.value)} />
           </label>
-          <button type="button" className="guides-assistant" title="AI assistant requires a backend connection" disabled>AI assistant</button>
+          <AiAssistantButton onClick={onOpenPlanner} />
         </div>
         <button type="button" className="guides-add" ref={addGuide} disabled={loading} onClick={event => {
           setEditor({ anchor: event.currentTarget })
@@ -138,7 +148,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
                 {drafts.map(draft => (
                   <li key={draft.id}>
                     <button type="button" className="guides-draft" aria-label={`Edit draft: ${draft.title || 'Untitled guide'}`} onClick={event => {
-                      setEditor({ anchor: event.currentTarget, guide: draft })
+                      setEditor({ anchor: event.currentTarget, draft, guideId: draft.id })
                     }}>
                       {draft.title || 'Untitled guide'}
                       <span>Edit draft</span>
@@ -180,7 +190,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
               <div className="guides-reader-bar">
                 <p>{selected.province}</p>
                 <button type="button" className="guides-edit" disabled={loading} onClick={event => {
-                  setEditor({ anchor: event.currentTarget, guide: selected })
+                  setEditor({ anchor: event.currentTarget, draft: selected, guideId: selected.id })
                 }}>
                   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                     <path d="m14.8 5.2 4 4M4 20l4.3-.8L20 7.5 16.5 4 4.8 15.7 4 20Z" />
@@ -218,7 +228,7 @@ export function GuidesPage({ ownerId, repository = guideRepository }: { ownerId:
         </section>
       </div>
       {notice && <p className="guides-notice" role="status">{notice}</p>}
-      {editor && <GuideEditor anchor={editor.anchor} draft={editor.guide} onSave={saveGuide} onDismiss={closeEditor} />}
+      {editor && <GuideEditor anchor={editor.anchor} draft={editor.draft} onSave={saveGuide} onDismiss={closeEditor} />}
     </section>
   )
 }

@@ -41,8 +41,7 @@
 
 .guides-filter { flex: none; }
 .guides-filter select,
-.guides-search,
-.guides-assistant {
+.guides-search {
   min-height: 42px;
   border: 1px solid var(--guides-line);
   border-radius: 7px;
@@ -66,15 +65,6 @@
   flex: 1;
   min-width: 0;
   padding: 0 12px;
-}
-
-.guides-assistant {
-  flex: none;
-  padding-inline: 12px;
-  color: var(--elsewhere-indigo);
-  font-size: .78rem;
-  font-weight: 650;
-  white-space: nowrap;
 }
 
 .guides-search svg,
@@ -456,5 +446,4 @@
   .guides-filter select { padding-inline: 7px 4px; }
   .guides-search { padding-inline: 8px; }
   .guides-search svg { display: none; }
-  .guides-assistant { padding-inline: 8px; }
 }

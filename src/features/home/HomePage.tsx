@@ -47,6 +47,7 @@ type HomePageProps = {
   onReturnHome?: () => void
   footprints?: ReactNode
   guides?: ReactNode
+  planner?: ReactNode
   community?: ReactNode
 }
 
@@ -113,7 +114,7 @@ function HomepageMarquee({ phase }: { phase: HomePhase }) {
 }
 
 export function HomePage({
-  phase, onLogout, onOpenFootprints, onOpenGuides, onOpenCommunity, onReturnHome, footprints, guides, community,
+  phase, onLogout, onOpenFootprints, onOpenGuides, onOpenCommunity, onReturnHome, footprints, guides, planner, community,
 }: HomePageProps) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
   const [isLogoutPending, setIsLogoutPending] = useState(false)
@@ -128,7 +129,7 @@ export function HomePage({
   const footprintsButtonRef = useRef<HTMLButtonElement>(null)
   const guidesButtonRef = useRef<HTMLButtonElement>(null)
   const communityButtonRef = useRef<HTMLButtonElement>(null)
-  const activePage = community ? 'community' : guides ? 'guides' : footprints ? 'footprints' : 'home'
+  const activePage = community ? 'community' : planner ? 'planner' : guides ? 'guides' : footprints ? 'footprints' : 'home'
   const hasSubpage = activePage !== 'home'
   const isLeaving = pendingPage !== null
   const exitMs = hasSubpage ? SUBPAGE_EXIT_MS : HOME_SUBPAGE_EXIT_MS
@@ -188,7 +189,8 @@ export function HomePage({
 
   function returnHome() {
     const triggerPage = hasSubpage ? activePage : pendingPage
-    const trigger = triggerPage === 'community' ? communityButtonRef : triggerPage === 'guides' ? guidesButtonRef : footprintsButtonRef
+    const trigger = triggerPage === 'community' ? communityButtonRef
+      : triggerPage === 'guides' || triggerPage === 'planner' ? guidesButtonRef : footprintsButtonRef
     openPage('home')
     trigger.current?.focus({ preventScroll: true })
   }
@@ -331,7 +333,7 @@ export function HomePage({
               <span className="homepage-reveal-line">Footprints</span>
             </button>
             <button className="homepage-nav-action" type="button" ref={guidesButtonRef}
-              aria-current={guides ? 'page' : undefined} onClick={() => openPage('guides')}>
+              aria-current={guides || planner ? 'page' : undefined} onClick={() => openPage('guides')}>
               <span className="homepage-reveal-line">Guides</span>
             </button>
             <button className="homepage-nav-action" type="button" ref={communityButtonRef}
@@ -399,7 +401,7 @@ export function HomePage({
             }
           }}
         >
-          {community ?? guides ?? footprints ?? (
+          {community ?? planner ?? guides ?? footprints ?? (
             <div className="homepage-route-content">
               <HomepageMarquee phase={phase} />
 

@@ -17,6 +17,7 @@ import { TravelCarousel } from './features/carousel/TravelCarousel'
 import { FootprintsPage } from './features/footprints/FootprintsPage'
 import { GuidesPage } from './features/guides/GuidesPage'
 import { serverGuides } from './features/guides/guidesApi'
+import type { GuideDraft } from './features/guides/guidesData'
 import { CommunityPage } from './features/community/CommunityPage'
 import { HomePage } from './features/home/HomePage'
 import {
@@ -27,8 +28,12 @@ import {
   type HomePhase,
 } from './features/home/homeIntro'
 import { RunwayTransition } from './features/transition/RunwayTransition'
+import { AiTravelPlanner } from './features/planner/AiTravelPlanner'
 
 type ActiveHomePhase = Exclude<HomePhase, 'primed'>
+type HomeRoute =
+  | { page: 'home' | 'footprints' | 'community' | 'planner' }
+  | { page: 'guides'; initialDraft?: GuideDraft }
 
 type AppScreenState =
   | {
@@ -117,7 +122,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthMode>('login')
   const [screen, dispatch] = useReducer(screenReducer, initialScreenState)
   const [user, setUser] = useState<AuthUser | null>(null)
-  const [page, setPage] = useState<'home' | 'footprints' | 'guides' | 'community'>('home')
+  const [route, setRoute] = useState<HomeRoute>({ page: 'home' })
   const [isLogoutPending, setIsLogoutPending] = useState(false)
   const signInRevision = useRef(0)
   const [oauthError] = useState(() => {
@@ -234,15 +239,17 @@ export function App() {
     })
   }, [])
 
-  const openFootprints = useCallback(() => setPage('footprints'), [])
-  const openGuides = useCallback(() => setPage('guides'), [])
-  const openCommunity = useCallback(() => setPage('community'), [])
+  const openFootprints = useCallback(() => setRoute({ page: 'footprints' }), [])
+  const openGuides = useCallback(() => setRoute({ page: 'guides' }), [])
+  const openCommunity = useCallback(() => setRoute({ page: 'community' }), [])
+  const openPlanner = useCallback(() => setRoute({ page: 'planner' }), [])
+  const openPlanInGuides = useCallback((initialDraft: GuideDraft) => setRoute({ page: 'guides', initialDraft }), [])
 
   const handleLogout = useCallback(async () => {
     signInRevision.current += 1
     setIsLogoutPending(true)
     setAuthMode('login')
-    setPage('home')
+    setRoute({ page: 'home' })
     setUser(null)
     dispatch({ type: 'return-to-auth' })
     try {
@@ -263,14 +270,18 @@ export function App() {
           onOpenFootprints={user ? openFootprints : undefined}
           onOpenGuides={user ? openGuides : undefined}
           onOpenCommunity={user ? openCommunity : undefined}
-          onReturnHome={() => setPage('home')}
-          footprints={screen.view === 'home' && page === 'footprints' && user
+          onReturnHome={() => setRoute({ page: 'home' })}
+          footprints={screen.view === 'home' && route.page === 'footprints' && user
             ? <FootprintsPage key={user.id} ownerId={user.id} />
             : undefined}
-          guides={screen.view === 'home' && page === 'guides' && user
-            ? <GuidesPage key={user.id} ownerId={user.id} repository={serverGuides} />
+          guides={screen.view === 'home' && route.page === 'guides' && user
+            ? <GuidesPage key={user.id} ownerId={user.id} repository={serverGuides}
+                initialDraft={route.initialDraft} onOpenPlanner={openPlanner} />
             : undefined}
-          community={screen.view === 'home' && page === 'community' && user
+          planner={screen.view === 'home' && route.page === 'planner' && user
+            ? <AiTravelPlanner key={user.id} onBack={openGuides} onSaveToGuides={openPlanInGuides} />
+            : undefined}
+          community={screen.view === 'home' && route.page === 'community' && user
             ? <CommunityPage key={user.id} ownerId={user.id} username={user.username} persistent />
             : undefined}
         />
