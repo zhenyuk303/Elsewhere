@@ -3,6 +3,7 @@ import { AiAssistantButton } from '../../components/AiAssistantButton'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuideEditor } from './GuideEditor'
 import { GuideItinerary } from './GuideItinerary'
+import { GuideRouteMap, type GuideMapRenderer } from './GuideRouteMap'
 import { guideCover, guideProvinces, guideRepository, sampleGuides, type Guide, type GuideDraft, type GuideRepository } from './guidesData'
 import './guides.css'
 
@@ -12,16 +13,18 @@ function matchesGuide(guide: Guide, province: string, query: string) {
   return query.trim().normalize('NFKC').toLowerCase().split(/\s+/).every(word => text.includes(word))
 }
 
-export function GuidesPage({ ownerId, repository = guideRepository, initialDraft, onOpenPlanner }: {
+export function GuidesPage({ ownerId, repository = guideRepository, initialDraft, onOpenPlanner, mapRenderer }: {
   ownerId: number
   repository?: GuideRepository
   initialDraft?: GuideDraft
   onOpenPlanner?: () => void
+  mapRenderer?: GuideMapRenderer
 }) {
   const [guides, setGuides] = useState(sampleGuides)
   const [province, setProvince] = useState('')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [showMap, setShowMap] = useState(false)
   const [editor, setEditor] = useState<{ anchor: HTMLButtonElement | null; draft?: GuideDraft; guideId?: string } | undefined>(
     () => initialDraft ? { anchor: null, draft: initialDraft } : undefined,
   )
@@ -30,6 +33,8 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const libraryHeading = useRef<HTMLHeadingElement>(null)
+  const mapPane = useRef<HTMLElement>(null)
   const guideGrid = useRef<HTMLUListElement>(null)
   const reader = useRef<HTMLElement>(null)
   const readerScroll = useRef<HTMLDivElement>(null)
@@ -59,6 +64,7 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
   const drafts = guides.filter(guide => guide.status === 'draft')
   const visible = guides.filter(guide => guide.status !== 'draft' && matchesGuide(guide, province, query))
   const selected = visible.find(guide => guide.id === selectedId) ?? visible[0]
+  const mapVisible = showMap && !!selected
   const selectedCover = selected ? guideCover(selected) : ''
 
   useEffect(() => {
@@ -70,6 +76,21 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
     if (window.matchMedia?.('(max-width: 760px)').matches) {
       reader.current?.scrollIntoView({ block: 'start' })
     }
+  }
+
+  function toggleMap() {
+    setShowMap(!mapVisible)
+    if (!mapVisible && window.matchMedia?.('(max-width: 760px)').matches) {
+      requestAnimationFrame(() => {
+        mapPane.current?.querySelector('h2')?.focus({ preventScroll: true })
+        mapPane.current?.scrollIntoView({ block: 'start' })
+      })
+    }
+  }
+
+  function returnToGuides() {
+    setShowMap(false)
+    requestAnimationFrame(() => libraryHeading.current?.focus({ preventScroll: true }))
   }
 
   function closeEditor() {
@@ -137,66 +158,81 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
       </header>
 
       <div className="guides-columns">
-        <section className="guides-library" aria-labelledby="guide-library-title">
-          {drafts.length > 0 && (
-            <div className="guides-drafts">
-              <button className="guides-drafts-toggle" type="button" aria-expanded={showDrafts}
-                aria-controls="guide-draft-list" onClick={() => setShowDrafts(current => !current)}>
-                Drafts ({drafts.length}) <span aria-hidden="true">{showDrafts ? '▴' : '▾'}</span>
-              </button>
-              <ul id="guide-draft-list" hidden={!showDrafts} aria-label="Saved drafts">
-                {drafts.map(draft => (
-                  <li key={draft.id}>
-                    <button type="button" className="guides-draft" aria-label={`Edit draft: ${draft.title || 'Untitled guide'}`} onClick={event => {
-                      setEditor({ anchor: event.currentTarget, draft, guideId: draft.id })
-                    }}>
-                      {draft.title || 'Untitled guide'}
-                      <span>Edit draft</span>
+        {mapVisible && selected ? (
+          <section key="map" className="guides-library" id="guides-left-pane" aria-labelledby="guide-route-title" ref={mapPane}>
+            <GuideRouteMap key={selected.id} guide={selected} onBack={returnToGuides} MapRenderer={mapRenderer} />
+          </section>
+        ) : (
+          <section key="library" className="guides-library" id="guides-left-pane" aria-labelledby="guide-library-title">
+            {drafts.length > 0 && (
+              <div className="guides-drafts">
+                <button className="guides-drafts-toggle" type="button" aria-expanded={showDrafts}
+                  aria-controls="guide-draft-list" onClick={() => setShowDrafts(current => !current)}>
+                  Drafts ({drafts.length}) <span aria-hidden="true">{showDrafts ? '▴' : '▾'}</span>
+                </button>
+                <ul id="guide-draft-list" hidden={!showDrafts} aria-label="Saved drafts">
+                  {drafts.map(draft => (
+                    <li key={draft.id}>
+                      <button type="button" className="guides-draft" aria-label={`Edit draft: ${draft.title || 'Untitled guide'}`} onClick={event => {
+                        setEditor({ anchor: event.currentTarget, draft, guideId: draft.id })
+                      }}>
+                        {draft.title || 'Untitled guide'}
+                        <span>Edit draft</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="guides-library-heading">
+              <h2 id="guide-library-title" ref={libraryHeading} tabIndex={-1}>Travel guides</h2>
+              <span role="status">{visible.length} {visible.length === 1 ? 'guide' : 'guides'}</span>
+            </div>
+            {loading ? null : visible.length ? (
+              <ul className="guides-grid" ref={guideGrid}>
+                {visible.map(guide => (
+                  <li key={guide.id}>
+                    <button type="button" className="guides-card" aria-label={`Read guide: ${guide.title}`}
+                      aria-pressed={selected?.id === guide.id} aria-controls="guide-details"
+                      onClick={() => showGuide(guide.id)}>
+                      <img src={guideCover(guide)} alt="" loading="lazy" decoding="async" />
+                      <span className="guides-card-title">{guide.title}</span>
+                      <span className="guides-card-place">{guide.place}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-          <div className="guides-library-heading">
-            <h2 id="guide-library-title">Travel guides</h2>
-            <span role="status">{visible.length} {visible.length === 1 ? 'guide' : 'guides'}</span>
-          </div>
-          {loading ? null : visible.length ? (
-            <ul className="guides-grid" ref={guideGrid}>
-              {visible.map(guide => (
-                <li key={guide.id}>
-                  <button type="button" className="guides-card" aria-label={`Read guide: ${guide.title}`}
-                    aria-pressed={selected?.id === guide.id} aria-controls="guide-details"
-                    onClick={() => showGuide(guide.id)}>
-                    <img src={guideCover(guide)} alt="" loading="lazy" decoding="async" />
-                    <span className="guides-card-title">{guide.title}</span>
-                    <span className="guides-card-place">{guide.place}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="guides-empty">
-              <p>No guides match your search.</p>
-              <button type="button" onClick={() => { setProvince(''); setQuery('') }}>Clear filters</button>
-            </div>
-          )}
-        </section>
+            ) : (
+              <div className="guides-empty">
+                <p>No guides match your search.</p>
+                <button type="button" onClick={() => { setProvince(''); setQuery('') }}>Clear filters</button>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="guides-reader" id="guide-details" aria-label="Guide details" ref={reader}>
           {selected ? (
             <>
               <div className="guides-reader-bar">
                 <p>{selected.province}</p>
-                <button type="button" className="guides-edit" disabled={loading} onClick={event => {
-                  setEditor({ anchor: event.currentTarget, draft: selected, guideId: selected.id })
-                }}>
-                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                    <path d="m14.8 5.2 4 4M4 20l4.3-.8L20 7.5 16.5 4 4.8 15.7 4 20Z" />
-                  </svg>
-                  Edit
-                </button>
+                <div className="guides-reader-actions">
+                  <button type="button" className="guides-edit" aria-controls="guides-left-pane" aria-pressed={mapVisible}
+                    disabled={loading} onClick={toggleMap}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                      <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" />
+                    </svg>
+                    Map
+                  </button>
+                  <button type="button" className="guides-edit" disabled={loading} onClick={event => {
+                    setEditor({ anchor: event.currentTarget, draft: selected, guideId: selected.id })
+                  }}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                      <path d="m14.8 5.2 4 4M4 20l4.3-.8L20 7.5 16.5 4 4.8 15.7 4 20Z" />
+                    </svg>
+                    Edit
+                  </button>
+                </div>
               </div>
               <div className="guides-reader-scroll" ref={readerScroll} tabIndex={0}
                 role="region" aria-labelledby="guide-detail-title">

@@ -160,10 +160,14 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     : section === 'likes' ? allPosts.filter(post => liked.has(post.id))
     : section === 'search' ? (query.trim() ? allPosts.filter(post => post.ownerId !== null && persistent || matchesPost(post, query)) : [])
     : allPosts
+  const visibleEditorial = visible.filter(post => post.ownerId === null)
+  const editorialStart = section === 'feed' ? feedBatch.start : 0
+  const editorialEnd = editorialStart + postLimit
+  const hasMoreEditorial = visibleEditorial.length > editorialEnd
+  const feedBusy = loading || feed.pending
   const displayed = persistent
-    ? [...visible.filter(post => post.ownerId !== null), ...visible.filter(post => post.ownerId === null).slice(0, postLimit)]
+    ? [...visible.filter(post => post.ownerId !== null), ...visibleEditorial.slice(editorialStart, editorialEnd)]
     : section === 'feed' ? visible.slice(feedBatch.start, feedBatch.start + postPageSize) : visible.slice(0, postLimit)
-  const seedCount = visible.filter(post => post.ownerId === null).length
   const currentPostId = persistent && openedPostIsReal(reading?.id) ? reading?.id : undefined
 
   function openedPostIsReal(id: string | undefined) {
@@ -330,11 +334,14 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
           {(section === 'feed' || section === 'mine') && (
             <div className="community-toolbar">
               {section === 'feed' ? (
-                <button type="button" className="community-refresh" disabled={loading}
+                <button type="button" className="community-refresh" disabled={feedBusy} aria-busy={feedBusy}
                   aria-label="Refresh posts" title="Refresh posts" onClick={() => {
                     setNotice('')
-                    if (persistent) setRevision(value => value + 1)
-                    else {
+                    if (persistent) {
+                      setFeedBatch({ start: hasMoreEditorial ? editorialEnd : 0 })
+                      setPostLimit(postPageSize)
+                      setRevision(value => value + 1)
+                    } else {
                       setLoading(true)
                       setRefresh({ start: feedBatch.start + displayed.length })
                     }
@@ -383,7 +390,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
               </AssistantConversation>
             </aside>
           )}
-          <div className="community-scroll" ref={scroll} role="region" aria-label={section === 'search' ? 'Search results' : 'Posts'} aria-busy={loading} tabIndex={0}>
+          <div className="community-scroll" ref={scroll} role="region" aria-label={section === 'search' ? 'Search results' : 'Posts'} aria-busy={feedBusy} tabIndex={0}>
             {section === 'mine' && library.drafts.length > 0 && (
               <section className="community-drafts" aria-labelledby="community-draft-title">
                 <h2 id="community-draft-title">Drafts</h2>
@@ -406,8 +413,8 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
                     priority={index < 6}
                     onLike={id => void toggleLike(id)} onOpen={(id, anchor) => setReading({ id, anchor })} />)}
                 </div>
-                {persistent && (feed.hasMore || seedCount > postLimit) && <div className="community-pager">
-                  <button type="button" aria-controls="community-post-grid" disabled={feed.loadingMore} onClick={() => {
+                {persistent && (feed.hasMore || hasMoreEditorial) && <div className="community-pager">
+                  <button type="button" aria-controls="community-post-grid" disabled={feed.loadingMore || feed.pending} onClick={() => {
                     if (feed.hasMore) void feed.loadMore()
                     else setPostLimit(value => value + postPageSize)
                   }}>Show more posts</button>

@@ -53,7 +53,7 @@ describe('legacy guide conversion', () => {
     expect(guide.tags).toEqual(['My route'])
   })
 
-  it('uses named routes from the bundled text and leaves a modern draft intact', () => {
+  it('keeps authored routes and practical stop tips in the six bundled guides', () => {
     const expectedFirstStops: Record<string, string> = {
       'sample-beijing-dongcheng': 'Jingshan Park',
       'sample-beijing-xicheng': 'Beihai Park',
@@ -62,12 +62,24 @@ describe('legacy guide conversion', () => {
       'sample-sichuan-jiuzhaigou': 'Five Flower Lake',
       'sample-yunnan-dali': 'Dali Old Town',
     }
+    expect(sampleGuides.map(guide => guide.id)).toEqual(Object.keys(expectedFirstStops))
     for (const guide of sampleGuides) {
-      const upgraded = upgradeLegacyGuide(guide)
-      expect(upgraded.itinerary?.[0].stops[0].place).toBe(expectedFirstStops[guide.id])
-      expect(upgraded.itinerary?.[0].stops.map(stop => stop.notes)).toEqual(guide.body.split('\n\n'))
+      expect(guide.itinerarySource).toBeUndefined()
+      expect(guide.body).toMatch(/suggested/i)
+      const stops = guide.itinerary?.[0].stops ?? []
+      expect(stops[0]?.place).toBe(expectedFirstStops[guide.id])
+      expect(stops.length).toBeGreaterThanOrEqual(4)
+      for (const [index, stop] of stops.entries()) {
+        expect(stop.notes.trim()).not.toBe('')
+        expect(stop.tips.trim()).not.toBe('')
+        expect(stop.end > stop.start).toBe(true)
+        if (index > 0) expect(stop.start >= stops[index - 1].end).toBe(true)
+      }
+      expect(upgradeLegacyGuide(guide)).toBe(guide)
     }
+  })
 
+  it('converts edited legacy prose using its own text and leaves a modern draft intact', () => {
     const updatedSample = { ...legacyGuide, id: 'sample-beijing-dongcheng' }
     expect(upgradeLegacyGuide(updatedSample).itinerary?.[0].stops[0].place).toBe('Hangzhou')
 
