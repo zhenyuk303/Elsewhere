@@ -1,6 +1,7 @@
 import { useId, type MouseEvent } from 'react'
 import { useAnchoredDialog } from '../../components/useAnchoredDialog'
 import { GuideItinerary } from '../guides/GuideItinerary'
+import { CommunityAvatar } from './CommunityAvatar'
 import { CommunityIcon } from './CommunityIcon'
 import { CommunityPostComments } from './CommunityPostComments'
 import { EditorialPhotoGallery } from './EditorialPhotoGallery'
@@ -43,6 +44,7 @@ export function CommunityPostCard({ post, liked, onLike, loading, priority, onOp
   onOpen: (postId: string, anchor: HTMLButtonElement) => void
 }) {
   const photo = postPhotos(post)[0]
+  const author = communityAuthor(post)
 
   function open(event: MouseEvent<HTMLButtonElement>) {
     onOpen(post.id, event.currentTarget)
@@ -55,7 +57,10 @@ export function CommunityPostCard({ post, liked, onLike, loading, priority, onOp
           <span className="community-post-cover-placeholder"><CommunityIcon name="pin" /></span>}
       </span>
       <span className="community-post-copy">
-        <span className="community-post-author">{post.author}</span>
+        <span className="community-post-author">
+          <CommunityAvatar contact={author} className="community-post-avatar" />
+          <span className="community-post-author-name">{author.name}</span>
+        </span>
         <span className="community-post-title">{post.title}</span>
         <PostLocation post={post} />
       </span>
@@ -95,7 +100,7 @@ export function CommunityPostReader({ post, liked, onLike, loading, anchor, comm
         <div className="community-reader-byline">
           <button type="button" className="community-reader-author" onClick={event => onOpenAuthor(post, event.currentTarget)}
             aria-label={`View ${author.name}'s profile`}>
-            <span className="community-author-avatar" aria-hidden="true">{author.initials}</span>{author.name}
+            <CommunityAvatar contact={author} className="community-author-avatar" />{author.name}
           </button>
           <LikeButton post={post} liked={liked} onLike={onLike} loading={loading} />
         </div>

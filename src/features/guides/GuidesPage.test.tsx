@@ -55,6 +55,38 @@ it('keeps a planner draft saved while the initial guides list is still loading',
   expect(drafts.getByRole('button', { name: 'Edit draft: A new weekend plan' })).toBeVisible()
 })
 
+it('shows the selected guide’s route in place of the library and restores the filtered list', async () => {
+  const repository = {
+    list: async () => sampleGuides,
+    save: async (_ownerId: number, draft: GuideDraft) => ({ ...draft, id: 'saved-guide' }),
+  }
+  render(<GuidesPage ownerId={1} repository={repository} />)
+
+  const guideName = 'West Lake on Foot'
+  const guideCard = await screen.findByRole('button', { name: `Read guide: ${guideName}` })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'West Lake' } })
+  fireEvent.click(guideCard)
+  const reader = within(screen.getByRole('region', { name: 'Guide details' }))
+  const mapButton = reader.getByRole('button', { name: 'Map' })
+  fireEvent.click(mapButton)
+
+  expect(mapButton).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('heading', { name: 'Travel guides' })).not.toBeInTheDocument()
+  expect(reader.getByRole('heading', { name: guideName })).toBeVisible()
+  const map = within(screen.getByRole('region', { name: 'Route map' }))
+  const stops = within(map.getByRole('list', { name: 'Route stops' }))
+  expect(stops.getAllByRole('listitem')).toHaveLength(4)
+  const causeway = stops.getByRole('button', { name: /Broken Bridge and Bai Causeway/ })
+  fireEvent.click(causeway)
+  expect(causeway).toHaveAttribute('aria-pressed', 'true')
+  expect(map.getByRole('button', { name: 'Stop 2: Broken Bridge and Bai Causeway' })).toHaveAttribute('aria-pressed', 'true')
+
+  fireEvent.click(map.getByRole('button', { name: 'Back to guides' }))
+  expect(mapButton).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('searchbox')).toHaveValue('West Lake')
+  expect(screen.getByRole('button', { name: `Read guide: ${guideName}` })).toHaveAttribute('aria-pressed', 'true')
+})
+
 it('keeps an unfinished guide in drafts until its itinerary is ready to publish', async () => {
   const title = 'A morning walk above the city'
   const publishedCard = `Read guide: ${title}`

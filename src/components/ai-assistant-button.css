@@ -13,7 +13,7 @@
 }
 
 .ai-assistant-button:enabled { cursor: pointer; }
-.ai-assistant-button:enabled:hover { background: white; }
+.ai-assistant-button:enabled:hover:not([aria-expanded='true']) { background: white; }
 
 @media (max-width: 460px) {
   .ai-assistant-button { padding-inline: 8px; }

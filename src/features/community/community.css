@@ -44,6 +44,14 @@
 .community-refresh:enabled:hover { background: rgb(35 48 104 / 7%); }
 .community-refresh:disabled { opacity: .55; cursor: default; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .community-refresh[aria-busy='true'] svg { animation: community-refresh-spin .75s linear infinite; }
+}
+
+@keyframes community-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
 .community-rail {
   grid-column: 1;
   grid-row: 1;
@@ -188,7 +196,7 @@
   transition: transform 250ms ease;
 }
 
-.community-post-open:hover img { transform: scale(1.025); }
+.community-post-open:hover .community-post-cover img { transform: scale(1.025); }
 .community-post-cover-placeholder { display: grid; place-items: center; color: var(--elsewhere-indigo); }
 .community-post-cover-placeholder svg { width: 36px; height: 36px; opacity: .6; }
 
@@ -200,7 +208,7 @@
   gap: 3px;
 }
 
-.community-post-author,
+.community-post-author-name,
 .community-post-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -208,9 +216,25 @@
 }
 
 .community-post-author {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding-inline-end: 55px;
   font-size: .78rem;
   font-weight: 650;
+}
+
+.community-post-avatar {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid rgb(35 48 104 / 16%);
+  border-radius: 50%;
+  background: #e8e9ee;
+  color: var(--elsewhere-indigo);
+  font-size: .62rem;
 }
 
 .community-post-title {

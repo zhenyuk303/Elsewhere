@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { useAnchoredDialog } from '../../components/useAnchoredDialog'
 import type { CommunityPost } from './communityData'
 import type { CommunityContact } from './communitySocial'
+import { CommunityAvatar } from './CommunityAvatar'
 import { CommunityIcon } from './CommunityIcon'
 import './community-social.css'
 
@@ -28,7 +29,7 @@ export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, 
     onCancel={event => { event.preventDefault(); close() }}>
     <div className="community-profile-content">
       <header className="community-profile-head">
-        <span className="community-author-avatar" aria-hidden="true">{contact.initials}</span>
+        <CommunityAvatar contact={contact} className="community-author-avatar" />
         <h2 id={heading}>{contact.name}</h2>
         {!own && <div className="community-profile-actions">
           <button type="button" className="community-follow" data-followed={followed} disabled={loading} onClick={onFollow}>

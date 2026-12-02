@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CommunityAvatar } from './CommunityAvatar'
 import { browserCommunityMessages, type CommunityMessage, type CommunityMessagesRepository,
   type CommunityMessageThreads } from './communityMessagesData'
 import type { CommunityContact } from './communitySocial'
@@ -93,7 +94,7 @@ function MessageWorkspace({ ownerId, followed, initialContactId, repository = br
           return <li key={contact.id}>
             <button type="button" className="community-message-friend" aria-pressed={selected === contact.id}
               onClick={() => setSelected(contact.id)}>
-              <span className="community-message-avatar" aria-hidden="true">{contact.initials}</span>
+              <CommunityAvatar contact={contact} className="community-message-avatar" />
               <span className="community-message-friend-copy">
                 <strong>{contact.name}</strong>
                 <span>{lastMessage ? `${lastMessage.direction === 'incoming' ? '' : 'You: '}${lastMessage.text}` : 'No messages yet'}</span>
@@ -107,7 +108,7 @@ function MessageWorkspace({ ownerId, followed, initialContactId, repository = br
     {friend ? <div className="community-message-chat">
       <header className="community-message-chat-head">
         <div><h3>{friend.name}</h3>{isDemo && <p>Demo chat · saved in this browser</p>}</div>
-        <span className="community-message-avatar" aria-hidden="true">{friend.initials}</span>
+        <CommunityAvatar contact={friend} className="community-message-avatar" />
       </header>
       <div ref={timeline} className="community-message-timeline" role="log"
         aria-label={`Conversation with ${friend.name}`} aria-live="polite" aria-relevant="additions" aria-busy={loading} tabIndex={0}>

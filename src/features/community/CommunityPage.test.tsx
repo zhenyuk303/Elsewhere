@@ -44,6 +44,43 @@ it('keeps the Community heading for screen readers and removes the feed AI butto
   expect(screen.getByRole('button', { name: 'Refresh posts' })).toBeEnabled()
 })
 
+it('shows the same avatar on an editorial author’s cards, post reader and profile', async () => {
+  const post: CommunityPost = {
+    id: 'first-note', ownerId: null, author: '阿榆', title: 'A walk through the garden',
+    publishedAt: '', likeCount: 0, body: '', city: '北京', province: '北京', photos: [],
+  }
+  editorialFixtures.push(post, { ...post, id: 'second-note', title: 'A gate worth finding' })
+  render(<CommunityPage ownerId={99} username="Traveler" />)
+
+  const firstPost = await screen.findByRole('button', { name: `Read ${post.title}` })
+  const avatar = '/images/avatars/avatar-01.webp'
+  expect(within(firstPost).getByAltText('')).toHaveAttribute('src', avatar)
+  expect(within(screen.getByRole('button', { name: 'Read A gate worth finding' })).getByAltText(''))
+    .toHaveAttribute('src', avatar)
+
+  fireEvent.click(firstPost)
+  const reader = within(screen.getByRole('dialog', { name: post.title }))
+  const author = reader.getByRole('button', { name: "View 阿榆's profile" })
+  expect(within(author).getByAltText('')).toHaveAttribute('src', avatar)
+  fireEvent.click(author)
+  expect(within(screen.getByRole('dialog', { name: '阿榆' })).getByAltText('')).toHaveAttribute('src', avatar)
+})
+
+it('resolves the avatar for an editorial contact followed before images were added', async () => {
+  window.localStorage.setItem('elsewhere:community:social:v1:99', JSON.stringify({
+    following: [{ id: 'sample:阿榆', name: '阿榆', initials: '阿' }], comments: {},
+  }))
+  render(<CommunityPage ownerId={99} username="Traveler" />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }))
+  const conversations = within(screen.getByRole('region', { name: 'Conversations' }))
+  const author = await conversations.findByRole('button', { name: /阿榆/ })
+  const avatar = '/images/avatars/avatar-01.webp'
+  expect(within(author).getByAltText('')).toHaveAttribute('src', avatar)
+  expect(conversations.getAllByAltText('').every(image => image.getAttribute('src') === avatar)).toBe(true)
+  expect(conversations.getByRole('button', { name: /Maya Chen/ })).toHaveTextContent('MC')
+})
+
 it('keeps the search query and results while opening, closing, and restarting the assistant', async () => {
   render(<CommunityPage ownerId={12} username="Travel Writer" />)
   await screen.findByRole('button', { name: 'Read A walk by the lake' })
