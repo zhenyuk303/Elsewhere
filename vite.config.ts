@@ -65,7 +65,7 @@ export default defineConfig(({ mode }) => {
       localFootprints(env.FOOTPRINTS_LOCAL_DIRECTORY ?? '', env.FOOTPRINTS_LOCAL_USERNAME ?? '', env.FOOTPRINTS_LOCAL_THUMBNAILS ?? ''),
     ],
     server: {
-      proxy: { '/api': backend },
+      proxy: { '/api': backend, '/_AMapService': backend },
     },
     test: {
       include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],

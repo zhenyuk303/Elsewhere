@@ -27,68 +27,103 @@ it('staggers only the three planner cards on entry', () => {
   }
 })
 
-it('passes every displayed itinerary stop to the guide editor as a draft', () => {
+const twoDayPlan = {
+  title: 'Hangzhou in 2 Days',
+  destination: 'Hangzhou, China',
+  province: 'Zhejiang',
+  city: 'Hangzhou',
+  snapshot: 'A weekend of lakeside walks and tea.',
+  experiences: ['Walk along West Lake'],
+  localFlavors: 'Try Longjing tea.',
+  days: [
+    { title: 'Lakeside walks', stops: [{ place: 'West Lake', start: '09:00', end: '11:00', notes: 'Walk along the shore.' }] },
+    { title: 'Tea country', stops: [{ place: 'Longjing Village', start: '10:00', end: '12:00', notes: 'Explore the tea fields.' }] },
+  ],
+}
+
+function mockReplies(...replies: Array<{ answer: string; plan?: typeof twoDayPlan }>) {
+  const request = vi.fn(async (url: string, _options?: RequestInit) => url === '/api/assistant/chat'
+    ? Response.json(replies.shift())
+    : new Response(null, { status: 503 }))
+  vi.stubGlobal('fetch', request)
+  return request
+}
+
+function send(text: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('opens empty and keeps the plan empty for ordinary questions', async () => {
+  const request = mockReplies({ answer: 'Hangzhou is in Zhejiang.' })
+  render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
+  expect(screen.getByRole('heading', { name: 'AI Travel Planner' })).toHaveFocus()
+  expect(screen.getByRole('log')).toBeEmptyDOMElement()
+  expect(screen.queryByRole('heading', { name: 'Trip overview' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Itinerary' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Edit with AI' })).toBeDisabled()
+  expect(request).not.toHaveBeenCalledWith('/api/assistant/chat', expect.anything())
+
+  send('Where is Hangzhou?')
+  expect(await screen.findByText('Hangzhou is in Zhejiang.')).toBeVisible()
+  expect(screen.queryByRole('heading', { name: 'Itinerary' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
+})
+
+it('renders the generated overview and saves every displayed stop in the guide draft', async () => {
+  mockReplies({ answer: 'Your two-day plan is ready.', plan: twoDayPlan })
   const onSaveToGuides = vi.fn()
   render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={onSaveToGuides} />)
-  expect(screen.getByRole('heading', { name: 'AI Travel Planner' })).toHaveFocus()
+  send('Plan two days in Hangzhou.')
+  expect(await screen.findByRole('heading', { name: twoDayPlan.title })).toBeVisible()
+  expect(screen.getByRole('article', { name: 'Trip overview' })).toHaveTextContent(twoDayPlan.snapshot)
 
   const plan = within(screen.getByRole('region', { name: 'Travel Plan' }))
   const overview = within(plan.getByRole('region', { name: 'Overview' }))
-  expect(overview.getAllByRole('listitem')).toHaveLength(3)
-  expect(overview.getByText('Forbidden City → Jingshan Park')).toBeVisible()
+  expect(overview.getAllByRole('listitem')).toHaveLength(2)
+  expect(overview.getByText('West Lake')).toBeVisible()
   const itinerary = within(plan.getByRole('region', { name: 'Itinerary' }))
   expect(itinerary.getAllByRole('heading', { name: /^Day / }).map(day => day.textContent))
-    .toEqual(['Day 1', 'Day 2', 'Day 3'])
-  expect(plan.queryByRole('tablist')).not.toBeInTheDocument()
+    .toEqual(['Day 1', 'Day 2'])
 
   fireEvent.click(screen.getByRole('button', { name: 'Save to Guides' }))
-
   expect(onSaveToGuides).toHaveBeenCalledOnce()
   const [draft] = onSaveToGuides.mock.calls[0]
-  expect(draft).toMatchObject({
-    title: 'Beijing in 3 Days',
-    province: 'Beijing',
-    city: 'Beijing',
-    status: 'draft',
-  })
-  expect(draft.body).toMatch(/Day 1[\s\S]*Forbidden City[\s\S]*Day 2[\s\S]*Temple of Heaven[\s\S]*Day 3[\s\S]*Mutianyu Great Wall/)
-  expect(draft.itinerary).toHaveLength(3)
-  itinerary.getAllByRole('list').forEach((list, day) => {
-    const stops = within(list).getAllByRole('listitem')
-    expect(draft.itinerary[day].stops).toHaveLength(stops.length)
-    stops.forEach((stop, index) => {
-      const place = within(stop).getByRole('heading').textContent
-      const [start, end] = Array.from(stop.querySelectorAll('time'), time => time.dateTime)
-      const notes = stop.querySelector('p')!.textContent
-      expect(draft.itinerary[day].stops[index]).toMatchObject({ place, start, end, notes })
+  expect(draft).toMatchObject({ title: twoDayPlan.title, province: 'Zhejiang', city: 'Hangzhou', status: 'draft', itinerarySource: 'generated' })
+  expect(draft.itinerary).toHaveLength(2)
+  twoDayPlan.days.forEach(({ stops }, index) => {
+    expect(draft.itinerary[index].stops).toMatchObject(stops)
+    stops.forEach(({ place, start, end, notes }) => {
+      expect(itinerary.getByRole('heading', { name: place })).toBeVisible()
       expect(draft.body).toContain(`${start}–${end} ${place}\n${notes}`)
     })
   })
 })
 
-it('opens Day 2 edit context and resets the conversation on New Plan', () => {
+it('uses the current plan for revisions and supports undo and reset', async () => {
+  const revised = { ...twoDayPlan, title: 'A slower Hangzhou weekend' }
+  const request = mockReplies({ answer: 'Here is your itinerary.', plan: twoDayPlan }, { answer: 'I revised your plan.', plan: revised })
   render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
-
-  const assistant = within(screen.getByRole('region', { name: 'AI Assistant' }))
-  expect(assistant.getByRole('heading', { name: 'Trip overview' })).toBeVisible()
-  const message = assistant.getByRole('textbox', { name: 'Message' })
-  fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
-  expect(assistant.getByText('Editing: Day 2')).toBeVisible()
-  expect(message).toHaveFocus()
-
-  fireEvent.change(message, { target: { value: 'Move lunch earlier' } })
-  fireEvent.click(assistant.getByRole('button', { name: 'Send' }))
-  expect(assistant.getByRole('log')).toHaveTextContent('Move lunch earlier')
-  expect(assistant.getByRole('heading', { name: 'Trip overview' })).toBeVisible()
-  expect(assistant.queryByText('Editing: Day 2')).not.toBeInTheDocument()
+  send('Plan two days in Hangzhou.')
+  await screen.findByRole('heading', { name: twoDayPlan.title })
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
-  fireEvent.change(message, { target: { value: 'Unsent change' } })
+  expect(screen.getByText('Editing the current plan')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus()
+  send('Leave more time for the tea fields.')
+  await screen.findByRole('heading', { name: revised.title })
+  const calls = request.mock.calls.filter(([url]) => url === '/api/assistant/chat')
+  expect(JSON.parse(calls[1][1]!.body as string).currentPlan).toEqual(twoDayPlan)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(screen.getByRole('heading', { name: twoDayPlan.title })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'New Plan' }))
-  expect(assistant.getByRole('log')).toBeEmptyDOMElement()
-  expect(message).toHaveValue('')
-  expect(assistant.queryByText('Editing: Day 2')).not.toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Beijing in 3 Days' })).toBeVisible()
+  expect(screen.getByRole('log')).toBeEmptyDOMElement()
+  expect(screen.queryByRole('heading', { name: twoDayPlan.title })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
 })
 
 function setWidth(element: HTMLElement, width: number) {

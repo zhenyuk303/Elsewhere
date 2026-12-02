@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class ElsewhereApplication {
     public static void main(String[] args) {
-        SpringApplication.run(ElsewhereApplication.class, args);
+        var application = new SpringApplication(ElsewhereApplication.class);
+        application.addInitializers(new LocalMySqlStartup());
+        application.run(args);
     }
 }

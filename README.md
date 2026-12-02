@@ -38,7 +38,7 @@ DB_PASSWORD=填写自己的本机密码
 ./backend/tools/share-db.ps1 -Action Import
 ```
 
-这会导入 `database/shared.sql` 中七张表的完整结构。随后启动后端和前端，在页面注册自己的账号。默认后端 8080，前端 5173。
+这会导入 `database/shared.sql` 中 15 张表的结构。随后启动后端和前端，在页面注册自己的账号。默认后端 8080，前端 5173。
 
 ```powershell
 cd backend
@@ -86,13 +86,26 @@ SOURCE C:/path/to/Elsewhere/database/shared.sql;
 
 首次只建表时把 `@shared_owner_username` 设为 `NULL`。导入初始数据前须注册对应账号。优先使用项目工具，它会检查账号并报告新增记录数。
 
-### 可选 Docker Compose
+### 检查并启动本机 MySQL
 
-本机已有 Docker 的组员可在 `backend/` 运行 `docker compose up -d --wait`。原 Compose 的 MySQL 8.4、**13306** 端口和 `elsewhere_elsewhere_mysql` 数据卷继续使用。Docker 用户在 `backend/.env` 中设置 `MYSQL_ROOT_PASSWORD`、`DB_PASSWORD`，并把 `DB_URL` 的端口设为 13306。本机现有配置已保留该地址。导出、导入命令与直接安装 MySQL 的组员相同。
+在 Windows 中，先用 `Get-Service *mysql*` 检查安装时注册的 MySQL 服务。若服务已停止，在「服务」应用中启动该实例，或在管理员 PowerShell 运行 `Start-Service -Name <实际服务名>`。服务名以本机安装时的配置为准。[MySQL Windows 服务文档](https://dev.mysql.com/doc/refman/8.4/en/windows-start-service.html)
+
+本机独立 MySQL 8.4 实例使用它自己的端口。Windows 上如果已配置 `Elsewhere Local MySQL` 计划任务，且 `DB_URL` 指向 `127.0.0.1:13306/elsewhere`，可在本机 `backend/.env` 加入 `ELSEWHERE_START_LOCAL_MYSQL=true`。IDEA 启动后端时会自动启动这个任务，最多等 40 秒接收 MySQL 握手，再按原流程验证账号及库表。需要单独启动数据库时可运行 `Start-ScheduledTask -TaskName 'Elsewhere Local MySQL'`。默认安装的 MySQL 服务一般使用 **3306**，同一台电脑上可能同时运行两套数据库。
+
+在 PowerShell 检查 `DB_URL` 中的端口，再用项目账号验证目标库。以下命令以 3306 为例，另一实例按实际端口替换。
+
+```powershell
+Test-NetConnection -ComputerName 127.0.0.1 -Port 3306
+mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u elsewhere -p -D elsewhere -e "SELECT VERSION(), @@port, DATABASE();"
+```
+
+若 `TcpTestSucceeded` 为 `False`，先确认目标实例已启动。若端口可达但 MySQL 拒绝登录，检查账号、密码及服务端的账号主机和授权。若报未知数据库，先确认连接的是存放原数据的实例。仅首次搭建新库时执行建库和导入步骤。
+
+仓库里的 `backend/compose.yaml` 是旧环境配置。本机启动流程使用直接运行的 MySQL 8.4。
 
 ### 敏感数据与 Git
 
-数据库密码及 OAuth 凭据填写在被忽略的 `backend/.env` 中，系统环境变量也可覆盖 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 等参数。Spring Boot 从项目根目录或 `backend/` 启动时都会读取该文件。`backend/.env.example` 仅包含占位值。
+数据库密码及 OAuth 凭据填写在被忽略的 `backend/.env` 中。Spring Boot 从项目根目录或 `backend/` 启动时都会读取该文件。进程环境变量优先于文件。从项目根目录启动时，`backend/.env` 的同名项优先于根目录 `.env`。`backend/.env.example` 仅包含占位值。
 
 Git 已忽略 `.env`、H2 `.mv.db`/`.trace.db`、`backend/data/` 和 `database/private/`。旧 `data/elsewhere.mv.db` 已取消 Git 跟踪，本机文件保留。私人完整备份放在 `database/private/`。提交前检查 `git diff --cached`。
 
@@ -111,9 +124,13 @@ Start the backend first (see below), then open the URL printed by Vite. The logi
 
 ## Backend (IntelliJ IDEA)
 
-Open `backend/pom.xml` as a Maven project in IDEA. Use Java 21 or newer. Run `ElsewhereApplication`, then run the Vite frontend. Vite forwards `/api` to `http://localhost:8080`.
+在 IDEA 中打开仓库并导入 `backend/pom.xml`，使用 Java 21 或更新版本。在运行配置中选择 `com.elsewhere.ElsewhereApplication` 和 `elsewhere-backend` 模块，工作目录设为项目根目录或其 `backend/`。先确认目标 MySQL 端口可连接，再运行 `ElsewhereApplication` 和 Vite。Vite 默认把 `/api` 转发给 `http://localhost:8080`。
 
-The backend defaults to MySQL Server 8.4 at `127.0.0.1:3306/elsewhere`. Docker users set `DB_URL` to port 13306 in their local `backend/.env`. See the team database setup above. Passwords are stored as BCrypt hashes, with an HttpOnly session cookie after registration or login. Sessions last seven days and their SHA-256 token hashes remain in the local database.
+数据库默认地址为 `127.0.0.1:3306/elsewhere`，默认账号为 `elsewhere`。按实际实例填写 `backend/.env` 中的 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`。若通过 Windows 用户环境设置变量，完全退出再打开 IDEA，使新的运行进程继承它们。
+
+启动时 HikariCP 会验证首次连接。MySQL JDBC 默认 TCP 连接超时为 3 秒，连接池等待连接的上限为 5 秒。已有的 `schema.sql` 只用 `CREATE TABLE IF NOT EXISTS` 建立缺失表。任何初始化 SQL 错误会终止启动。H2 仅用于自动测试和历史迁移工具。
+
+Passwords are stored as BCrypt hashes, with an HttpOnly session cookie after registration or login. Sessions last seven days and their SHA-256 token hashes remain in the local database.
 
 For a classroom demo, set `ELSEWHERE_DEMO_USERS=true` and `ELSEWHERE_DEMO_PASSWORD` to a password of at least eight characters before starting the backend. This creates four users once: `traveler`, `atlas`, `rivers`, and `skyline`. Demo users are disabled by default.
 
@@ -194,6 +211,20 @@ In local development, set `FOOTPRINTS_LOCAL_DIRECTORY` and `FOOTPRINTS_LOCAL_USE
 Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs <photo-folder> <thumbnail-folder>` and set `FOOTPRINTS_LOCAL_THUMBNAILS` to the destination in `.env.local`. Use a destination outside the project and rerun the command when its source photos change.
 
 `FootprintsPage` uses the server repository and account-scoped APIs described in the backend report. `Footprint.suggestedThemes` reserves a theme and a confidence ratio (0–1) for future suggestions. Filtering uses the user's saved `themes`.
+
+## Guides AI 与 Community AI
+
+在启动 Spring Boot 的环境中设置以下变量。用 IDEA 启动时，设置后重启 IDEA，使运行配置读到新值。
+
+| 变量 | 用途 |
+| --- | --- |
+| `DEEPSEEK_ELSE_API_KEY` | 后端调用 DeepSeek，支持 Guides 的旅行问答和 Community 的搜索建议 |
+| `AMAP_JS_KEY` | 高德 Web 端（JS API）Key，供 Guides 的 AI Travel Planner 地图加载 SDK |
+| `AMAP_SECURITY_JS_CODE` | 与该 Key 对应的安全密钥，由后端地图代理读取 |
+
+AI 会把用户提交的问题及最近几轮对话发送到 DeepSeek。Guides 初次打开时没有行程，提出包含目的地与天数的规划需求后生成行程卡片，可继续修改或保存为攻略草稿。已有行程会作为后续提问的上下文一起发送。Community AI 提供搜索建议，社区帖子可通过现有搜索框查询。Guides 的地图默认显示北京，支持拖动、缩放和回到默认位置。高德白名单须包含实际访问前端的主机名。
+
+Vite 已将 `/_AMapService` 转发到 Spring Boot。部署静态前端时，在同一站点将 `/api/` 和 `/_AMapService/` 转发到 Spring Boot，保留原请求路径。
 
 ## Project scope
 

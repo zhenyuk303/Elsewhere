@@ -64,7 +64,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const [feedBatch, setFeedBatch] = useState({ start: 0 })
   const [query, setQuery] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
-  const conversation = useAssistantConversation()
+  const conversation = useAssistantConversation('community')
   const showAssistant = section === 'search' && assistantOpen
   const [revision, setRevision] = useState(0)
   const feed = useCommunityFeed(section, query, revision, persistent)

@@ -494,11 +494,23 @@ describe('App', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
+      const generated = {
+        title: 'A day in Hangzhou', destination: 'Hangzhou, China', province: 'Zhejiang', city: 'Hangzhou',
+        snapshot: 'A lakeside walk.', experiences: ['Walk along West Lake'], localFlavors: 'Longjing tea.',
+        days: [{ title: 'Lakeside', stops: [{ place: 'West Lake', start: '09:00', end: '11:00', notes: 'Walk along the shore.' }] }],
+      }
+      vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/assistant/chat'
+        ? Response.json({ answer: 'Here is your plan.', plan: generated })
+        : new Response(null, { status: 503 })))
+      await act(async () => {
+        fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Plan one day in Hangzhou' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      })
       fireEvent.click(screen.getByRole('button', { name: 'Save to Guides' }))
       const editor = within(screen.getByRole('dialog'))
-      expect(editor.getByRole('textbox', { name: 'Title' })).toHaveValue('Beijing in 3 Days')
+      expect(editor.getByRole('textbox', { name: 'Title' })).toHaveValue(generated.title)
       const guideText = editor.getByLabelText<HTMLTextAreaElement>('Guide text').value
-      expect(guideText).toMatch(/Day 1[\s\S]+Forbidden City[\s\S]+Day 2[\s\S]+Temple of Heaven[\s\S]+Day 3[\s\S]+Mutianyu Great Wall/)
+      expect(guideText).toMatch(/Day 1[\s\S]+West Lake[\s\S]+Walk along the shore/)
       expect(editor.getByRole('button', { name: 'Save draft' })).toBeInTheDocument()
       expect(saveGuide).not.toHaveBeenCalled()
     } finally {

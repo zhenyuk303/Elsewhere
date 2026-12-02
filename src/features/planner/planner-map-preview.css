@@ -9,6 +9,14 @@
   background: #eeeade url('../../assets/travel/planner-street-map.webp') center / cover no-repeat;
 }
 
+.planner-map-stage {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.planner-map-preview--ready .planner-map-stage { visibility: visible; }
+
 .planner-map-routes,
 .planner-map-markers {
   position: absolute;
@@ -58,8 +66,7 @@
   align-content: start;
 }
 
-.planner-map-categories button,
-.planner-map-controls button {
+.planner-map-categories button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -85,37 +92,6 @@
 .planner-map-preview .planner-map-categories button svg {
   width: 13px;
   height: 13px;
-}
-
-.planner-map-controls {
-  position: absolute;
-  right: 11px;
-  bottom: 11px;
-  display: grid;
-  gap: 6px;
-}
-
-.planner-map-zoom,
-.planner-map-controls > button {
-  overflow: hidden;
-  border: 1px solid var(--planner-line);
-  border-radius: 7px;
-  box-shadow: var(--planner-map-shadow);
-}
-
-.planner-map-zoom button {
-  display: flex;
-  border: 0;
-}
-
-.planner-map-zoom button + button {
-  border-top: 1px solid var(--planner-line);
-}
-
-.planner-map-controls button {
-  width: 34px;
-  height: 34px;
-  padding: 0;
 }
 
 .planner-map-key {
@@ -160,6 +136,59 @@
   background: var(--planner-map-day-color);
   content: '';
 }
+
+.planner-map-categories { z-index: 150; }
+
+.planner-map-controls {
+  position: absolute;
+  right: 11px;
+  bottom: 32px;
+  z-index: 150;
+  display: grid;
+  gap: 6px;
+}
+
+.planner-map-controls button,
+.planner-map-status button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--planner-line);
+  background: var(--planner-map-overlay);
+  color: var(--elsewhere-indigo);
+  cursor: pointer;
+}
+
+.planner-map-zoom,
+.planner-map-controls > button,
+.planner-map-status button {
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: var(--planner-map-shadow);
+}
+
+.planner-map-controls button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.planner-map-zoom button { display: flex; }
+.planner-map-zoom button:first-child { border-bottom: 0; }
+
+.planner-map-status {
+  position: absolute;
+  inset: auto 11px 64px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--planner-map-overlay);
+  box-shadow: var(--planner-map-shadow);
+  font-size: .8rem;
+}
+
+.planner-map-status p { margin: 0; }
+.planner-map-status button { margin-top: 6px; padding: 4px 8px; font: inherit; }
 
 @media (max-width: 900px) {
   .planner-map-preview {

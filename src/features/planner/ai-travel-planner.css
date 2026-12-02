@@ -180,31 +180,22 @@
   scrollbar-width: thin;
 }
 
-.planner-example-chat {
-  display: grid;
-  gap: 14px;
-  margin-block-end: 14px;
-  color: var(--planner-ink);
-  font-size: .825rem;
-  line-height: 1.52;
-}
-
-.planner-example-request {
+.planner-empty-plan {
   margin: 0;
-  margin-inline-start: clamp(6px, 2vw, 24px);
-  padding: 11px 12px;
-  border: 1px solid rgb(35 48 104 / 8%);
-  border-radius: 9px 9px 3px 9px;
-  background: #e9ebf3;
+  padding: clamp(15px, 1.6vw, 26px);
+  color: var(--planner-muted);
+  font-size: .84rem;
 }
 
 .planner-trip-overview {
   display: grid;
   gap: 12px;
+  margin-block-start: 10px;
   padding: clamp(10px, 1.1vw, 17px);
   border: 1px solid rgb(35 48 104 / 12%);
   border-radius: 9px;
   background: var(--planner-surface);
+  white-space: normal;
 }
 
 .planner-trip-overview h3 {

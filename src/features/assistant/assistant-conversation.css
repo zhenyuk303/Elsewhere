@@ -25,6 +25,13 @@
   font-size: .9rem;
 }
 
+.assistant-conversation__status {
+  margin: 10px 0 0;
+  font-size: .875rem;
+}
+
+.assistant-conversation__status[role='alert'] { color: #8f2839; }
+
 .assistant-conversation__message {
   margin: 0;
   padding: 10px 13px;

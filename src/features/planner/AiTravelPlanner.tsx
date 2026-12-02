@@ -4,7 +4,7 @@ import { GuideItinerary } from '../guides/GuideItinerary'
 import type { GuideDraft } from '../guides/guidesData'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { PlannerMapPreview } from './PlannerMapPreview'
-import { createPlannerGuideDraft, plannerDays, plannerDestination, plannerTitle } from './plannerExample'
+import { createPlannerGuideDraft, toGuideDays, type TravelPlan } from './plannerPlan'
 import { usePlannerColumns } from './usePlannerColumns'
 import './ai-travel-planner.css'
 
@@ -17,45 +17,36 @@ function SparkleIcon() {
   )
 }
 
-function PlannerTripOverview() {
+function PlannerTripOverview({ plan }: { plan: TravelPlan }) {
   return (
-    <div className="planner-example-chat">
-      <p className="planner-example-request">
-        Plan three days in Beijing to see the imperial landmarks, walk through the hutongs and visit the Great Wall.
-      </p>
-      <article className="planner-trip-overview" aria-labelledby="planner-trip-overview-title">
-        <h3 id="planner-trip-overview-title"><SparkleIcon />Trip overview</h3>
-        <section>
-          <h4>Destination snapshot</h4>
-          <p>Start in Beijing’s historic center, spend a day between the lakes and temples, then leave the city for the Great Wall at Mutianyu.</p>
-        </section>
-        <section>
-          <h4>Must-do experiences</h4>
-          <ul>
-            <li><strong>Forbidden City and Jingshan Park.</strong> Follow the palace axis, then look back over the roofs from the hill.</li>
-            <li><strong>Shichahai and the Temple of Heaven.</strong> Walk the lakeside hutongs and the temple’s tree-lined paths.</li>
-            <li><strong>Mutianyu Great Wall.</strong> Take time between the watchtowers for views of the forested ridges.</li>
-          </ul>
-        </section>
-        <section>
-          <h4>Local flavors</h4>
-          <p>Finish Day 2 with a walk through Dashilan and dinner in the Qianmen neighborhood.</p>
-        </section>
-      </article>
-    </div>
+    <article className="planner-trip-overview" aria-label="Trip overview">
+      <h3><SparkleIcon />Trip overview</h3>
+      <section>
+        <h4>Destination snapshot</h4>
+        <p>{plan.snapshot}</p>
+      </section>
+      <section>
+        <h4>Must-do experiences</h4>
+        <ul>
+          {plan.experiences.map((experience, index) => <li key={index}>{experience}</li>)}
+        </ul>
+      </section>
+      <section>
+        <h4>Local flavors</h4>
+        <p>{plan.localFlavors}</p>
+      </section>
+    </article>
   )
 }
 
-const plannerDayTitles = ['Palace and city views', 'Hutongs and temples', 'The Great Wall']
-
-function PlannerDayOverview() {
+function PlannerDayOverview({ days }: { days: TravelPlan['days'] }) {
   return (
     <section className="planner-day-overview" aria-labelledby="planner-day-overview-title">
       <h3 id="planner-day-overview-title">Overview</h3>
       <ol>
-        {plannerDays.map(({ id, stops }, index) => (
-          <li key={id}>
-            <p className="planner-day-summary-title"><strong>Day {index + 1}</strong><span>{plannerDayTitles[index]}</span></p>
+        {days.map(({ title, stops }, index) => (
+          <li key={index}>
+            <p className="planner-day-summary-title"><strong>Day {index + 1}</strong><span>{title}</span></p>
             <p className="planner-day-summary-stops">{stops.map(stop => stop.place).join(' → ')}</p>
           </li>
         ))}
@@ -74,8 +65,10 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   const plan = useRef<HTMLElement>(null)
   const map = useRef<HTMLElement>(null)
   const itineraryScroll = useRef<HTMLDivElement>(null)
-  const [editingDay, setEditingDay] = useState(false)
-  const conversation = useAssistantConversation()
+  const [editingPlan, setEditingPlan] = useState(false)
+  const [plans, setPlans] = useState<TravelPlan[]>([])
+  const currentPlan = plans.at(-1)
+  const conversation = useAssistantConversation('planner')
   const { dividerProps, style } = usePlannerColumns([assistant, plan, map])
 
   useEffect(() => {
@@ -85,18 +78,26 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   useLayoutEffect(() => animateCardEntrance(workspace.current, '.planner-panel'), [])
 
   function setEditContext(active: boolean) {
-    setEditingDay(active)
+    setEditingPlan(active)
     assistant.current?.querySelector('input')?.focus()
   }
 
-  function sendMessage() {
-    if (conversation.draft.trim()) setEditingDay(false)
-    conversation.send()
+  async function sendMessage() {
+    if (!conversation.draft.trim()) return
+    setEditingPlan(false)
+    const reply = await conversation.send(currentPlan)
+    if (reply?.plan) {
+      const generatedPlan = reply.plan
+      setPlans(previous => [...previous, generatedPlan])
+      if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
+    }
+    return reply
   }
 
   function newPlan() {
     conversation.reset()
-    setEditingDay(false)
+    setEditingPlan(false)
+    setPlans([])
     if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
   }
 
@@ -111,7 +112,8 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
         <div className="planner-actions">
           <button type="button" className="planner-button" onClick={newPlan}>New Plan</button>
           <button type="button" className="planner-button planner-button--primary"
-            onClick={() => onSaveToGuides(createPlannerGuideDraft())}>Save to Guides</button>
+            disabled={!currentPlan || conversation.pending}
+            onClick={() => currentPlan && onSaveToGuides(createPlannerGuideDraft(currentPlan))}>Save to Guides</button>
         </div>
       </header>
 
@@ -121,14 +123,15 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           <header className="planner-panel-header">
             <h2 id="planner-assistant-title"><SparkleIcon />AI Assistant</h2>
           </header>
-          {editingDay && (
+          {editingPlan && (
             <div className="planner-editing">
-              <span role="status">Editing: Day 2</span>
-              <button type="button" aria-label="Exit day edit" onClick={() => setEditContext(false)}>×</button>
+              <span role="status">Editing the current plan</span>
+              <button type="button" aria-label="Exit plan edit" onClick={() => setEditContext(false)}>×</button>
             </div>
           )}
           <AssistantConversation conversation={{ ...conversation, send: sendMessage }}
-            inputPlaceholder="Ask about your trip…" intro={<PlannerTripOverview />} />
+            inputPlaceholder={editingPlan ? 'What would you like to change?' : 'Ask about your trip…'}
+            renderPlan={generatedPlan => <PlannerTripOverview plan={generatedPlan} />} />
         </section>
 
         <div className="planner-divider" aria-labelledby="planner-assistant-title" aria-controls="planner-assistant"
@@ -138,21 +141,30 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           <header className="planner-panel-header">
             <h2 id="planner-plan-title">Travel Plan</h2>
             <div className="planner-actions">
-              <button type="button" className="planner-button planner-button--small" onClick={() => setEditContext(true)}>
+              <button type="button" className="planner-button planner-button--small"
+                disabled={!currentPlan || conversation.pending} onClick={() => setEditContext(true)}>
                 <SparkleIcon />Edit with AI
               </button>
-              <button type="button" className="planner-button planner-button--small" disabled>Undo</button>
+              <button type="button" className="planner-button planner-button--small"
+                disabled={plans.length < 2 || conversation.pending}
+                onClick={() => setPlans(previous => previous.slice(0, -1))}>Undo</button>
             </div>
           </header>
-          <div className="planner-itinerary-scroll" role="region" aria-labelledby="planner-destination-title"
-            tabIndex={0} ref={itineraryScroll}>
-            <div className="planner-itinerary-heading">
-              <p>{plannerDestination}</p>
-              <h3 id="planner-destination-title">{plannerTitle}</h3>
+          {currentPlan ? (
+            <div className="planner-itinerary-scroll" role="region" aria-labelledby="planner-destination-title"
+              tabIndex={0} ref={itineraryScroll}>
+              <div className="planner-itinerary-heading">
+                <p>{currentPlan.destination}</p>
+                <h3 id="planner-destination-title">{currentPlan.title}</h3>
+              </div>
+              <PlannerDayOverview days={currentPlan.days} />
+              <GuideItinerary days={toGuideDays(currentPlan)} generated={false} />
             </div>
-            <PlannerDayOverview />
-            <GuideItinerary days={plannerDays} generated={false} />
-          </div>
+          ) : (
+            <p className="planner-empty-plan">
+              {conversation.pending ? 'Waiting for the assistant…' : 'Ask the assistant for an itinerary to see your travel plan here.'}
+            </p>
+          )}
         </section>
 
         <div className="planner-divider" aria-labelledby="planner-plan-title" aria-controls="planner-plan"

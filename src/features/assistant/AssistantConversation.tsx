@@ -1,36 +1,71 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import type { TravelPlan } from '../planner/plannerPlan'
+import { travelRequest } from '../travel/travelApi'
 import './assistant-conversation.css'
 
-type AssistantMessage = { role: 'user' | 'assistant'; content: string }
+type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan }
+type AssistantReply = { answer: string; plan?: TravelPlan }
 
-export function useAssistantConversation() {
+export function useAssistantConversation(scope: 'planner' | 'community') {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<AssistantMessage[]>([])
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const active = useRef<AbortController | null>(null)
 
-  function send() {
+  useEffect(() => () => active.current?.abort(), [])
+
+  async function send(currentPlan?: TravelPlan) {
     const content = draft.trim()
-    if (!content) return
-    setMessages(current => [...current, { role: 'user', content }])
+    if (!content || active.current) return
+    const request = new AbortController()
+    active.current = request
+    const userMessage: AssistantMessage = { role: 'user', content }
+    const history = [...messages.slice(-6).map(({ role, content }) => ({ role, content: content.slice(0, 2000) })), userMessage]
+    setMessages(current => [...current, userMessage])
     setDraft('')
+    setError('')
+    setPending(true)
+    try {
+      const reply = await travelRequest<AssistantReply>('/assistant/chat', 'POST', { scope, currentPlan, messages: history }, request.signal)
+      if (request.signal.aborted) return
+      setMessages(current => [...current, { role: 'assistant', content: reply.answer, plan: reply.plan }])
+      return reply
+    } catch (failure) {
+      if (!request.signal.aborted) {
+        setMessages(current => current.filter(message => message !== userMessage))
+        setDraft(current => current || content)
+        setError(failure instanceof Error ? failure.message : 'Could not get a reply. Try again.')
+      }
+    } finally {
+      if (active.current === request && !request.signal.aborted) {
+        active.current = null
+        setPending(false)
+      }
+    }
   }
 
   function reset() {
+    active.current?.abort()
+    active.current = null
     setMessages([])
     setDraft('')
+    setPending(false)
+    setError('')
   }
 
-  return { draft, setDraft, messages, send, reset }
+  return { draft, setDraft, messages, send, reset, pending, error }
 }
 
-export function AssistantConversation({ conversation, inputPlaceholder, intro, children }: {
+export function AssistantConversation({ conversation, inputPlaceholder, renderPlan, children }: {
   conversation: ReturnType<typeof useAssistantConversation>
   inputPlaceholder: string
-  intro?: ReactNode
+  renderPlan?: (plan: TravelPlan) => ReactNode
   children?: ReactNode
 }) {
   const inputId = useId()
   const scroll = useRef<HTMLDivElement>(null)
-  const { draft, setDraft, messages, send } = conversation
+  const { draft, setDraft, messages, send, pending, error } = conversation
 
   useEffect(() => {
     const panel = scroll.current
@@ -40,21 +75,23 @@ export function AssistantConversation({ conversation, inputPlaceholder, intro, c
   return (
     <div className="assistant-conversation">
       <div className="assistant-conversation__scroll" role="region" aria-label="Conversation" tabIndex={0} ref={scroll}>
-        {intro}
         <div className="assistant-conversation__messages" role="log" aria-label="Messages">
           {messages.map((message, index) => (
-            <p key={index} className="assistant-conversation__message" data-role={message.role}>
+            <div key={index} className="assistant-conversation__message" data-role={message.role}>
               {message.content}
-            </p>
+              {message.plan && renderPlan?.(message.plan)}
+            </div>
           ))}
         </div>
+        {pending && <p className="assistant-conversation__status" role="status">Waiting for a reply…</p>}
+        {error && <p className="assistant-conversation__status" role="alert">{error}</p>}
         {children}
       </div>
-      <form className="assistant-conversation__composer" onSubmit={event => { event.preventDefault(); send() }}>
+      <form className="assistant-conversation__composer" onSubmit={event => { event.preventDefault(); void send() }}>
         <label className="assistant-conversation__label" htmlFor={inputId}>Message</label>
         <input id={inputId} value={draft} onChange={event => setDraft(event.currentTarget.value)}
-          placeholder={inputPlaceholder} autoComplete="off" />
-        <button type="submit" disabled={!draft.trim()}>Send</button>
+          placeholder={inputPlaceholder} autoComplete="off" maxLength={2000} readOnly={pending} />
+        <button type="submit" disabled={pending || !draft.trim()}>Send</button>
       </form>
     </div>
   )

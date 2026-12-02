@@ -54,12 +54,7 @@
 
 ## 启动和配置
 
-数据库共享方案已更新，队友可直接安装 MySQL Server 8.4，默认连接 3306。本机 Docker 继续使用 13306，通过 `backend/.env` 的 `DB_URL` 指定。共享 SQL 导出和导入步骤见仓库根目录 README。
-
-1. 启动 Docker Desktop，在 `backend/.env` 中配置 `DB_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。当前本机已生成此文件，Git 已忽略它。
-2. 在 `backend/` 执行 `docker compose up -d --wait`，MySQL 映射到本机 13306，数据保存在 `elsewhere_elsewhere_mysql` 命名卷。
-3. 在 `backend/` 执行 `mvn spring-boot:run`，或在 IDEA 运行 ElsewhereApplication。
-4. 在仓库根目录执行 `npm run dev`。
+本地开发使用直接运行的 MySQL Server 8.4。先启动承载项目数据的实例，确认其监听端口，再在 IDEA 运行 `ElsewhereApplication`，最后在仓库根目录执行 `npm run dev`。端口检查、共享 SQL 导入和 IDEA 运行配置见 [README](../README.md)。
 
 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD` 可覆盖连接参数。默认用户为 elsewhere，连接时区为 UTC。OAuth 配置占位符读取本机忽略的 `backend/.env` 或进程环境变量，原本机凭据已移入该文件。
 
