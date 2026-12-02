@@ -14,6 +14,7 @@ record AssistantTravelPlan(
         @NotBlank @Size(max = 120) String destination,
         @Size(max = 80) String province,
         @NotBlank @Size(max = 100) String city,
+        @Size(max = 60) String mapCity,
         @NotBlank @Size(max = 420) String snapshot,
         @NotNull @Size(min = 1, max = 4) List<@NotBlank @Size(max = 180) String> experiences,
         @NotBlank @Size(max = 280) String localFlavors,
@@ -35,6 +36,7 @@ record AssistantTravelPlan(
     }
 
     record Stop(@NotBlank @Size(max = 100) String place,
+                @Size(max = 80) String mapPlace,
                 @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
                 @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String end,
                 @NotBlank @Size(max = 240) String notes) {}

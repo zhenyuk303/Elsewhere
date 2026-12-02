@@ -1,0 +1,248 @@
+package com.elsewhere;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+class AmapItinerary {
+    record Point(double lng, double lat) {
+        String parameter() { return String.format(Locale.ROOT, "%.6f,%.6f", lng, lat); }
+    }
+    record Stop(int order, String label, String name, Point position) {}
+    record Leg(int from, int to, String mode, List<Point> path) {}
+    record Day(int number, List<Stop> stops, List<Leg> legs) {}
+    record Result(String status, List<Day> days) {}
+    private record Place(String name, Point point) {}
+    private record Cached<T>(T value, long expires) {}
+
+    private static final Duration BUDGET = Duration.ofSeconds(28);
+    private static final long SPACING = TimeUnit.MILLISECONDS.toNanos(320);
+    private static final Pattern HAN = Pattern.compile("\\p{IsHan}");
+    private static final Pattern COMPOUND = Pattern.compile("与|及|和(?=\\p{IsHan}{2})|、|/|\\s+(?:and|&)\\s+|[（(]", Pattern.CASE_INSENSITIVE);
+    private static final Map<String, String> CITY_ALIASES = Map.of(
+            "beijing", "北京市", "hangzhou", "杭州市", "shanghai", "上海市", "chengdu", "成都市", "xi'an", "西安市",
+            "guangzhou", "广州市", "shenzhen", "深圳市", "nanjing", "南京市", "chongqing", "重庆市", "tianjin", "天津市");
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    private final Semaphore capacity = new Semaphore(2);
+    private final Map<String, Cached<Place>> positions = new LinkedHashMap<>();
+    private final Map<String, Cached<List<Point>>> routes = new LinkedHashMap<>();
+    private long nextRequest;
+    private final ObjectMapper json;
+    private final String key;
+
+    AmapItinerary(ObjectMapper json, @Value("${AMAP_WEB_KEY:}") String key) {
+        this.json = json;
+        this.key = key.strip();
+    }
+
+    Result map(AmapItineraryController.Request plan) {
+        if (key.isEmpty()) return new Result("not_configured", List.of());
+        String city = plan.city().strip();
+        city = CITY_ALIASES.getOrDefault(city.toLowerCase(Locale.ROOT), city);
+        if (!HAN.matcher(city).find() && !city.matches("[0-9]{3,6}")) return new Result("unsupported", List.of());
+        if (!capacity.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Map routes are busy. Try again shortly.");
+
+        var result = new ArrayList<Day>();
+        long deadline = System.nanoTime() + BUDGET.toNanos();
+        boolean partial = false;
+        try {
+            for (var day : plan.days()) {
+                var stops = new ArrayList<Stop>();
+                var legs = new ArrayList<Leg>();
+                for (var input : day.stops()) {
+                    var place = withinCity(city, input.query(), deadline);
+                    if (place == null) partial = true;
+                    stops.add(new Stop(stops.size() + 1, input.label(),
+                            place == null ? null : place.name, place == null ? null : place.point));
+                }
+                for (int index = 1; index < stops.size(); index++) {
+                    var from = stops.get(index - 1);
+                    var to = stops.get(index);
+                    if (from.position == null || to.position == null || from.position.equals(to.position)) continue;
+                    String mode = separationKm(from.position, to.position) <= 3.0 ? "walking" : "driving";
+                    var path = directions(from.position, to.position, mode, deadline);
+                    if (path.isEmpty()) partial = true;
+                    else legs.add(new Leg(from.order(), to.order(), mode, path));
+                }
+                result.add(new Day(result.size() + 1, stops, legs));
+            }
+            boolean hasMarkers = result.stream().flatMap(day -> day.stops().stream()).anyMatch(stop -> stop.position() != null);
+            return new Result(!hasMarkers ? "unresolved" : partial ? "partial" : "ready", result);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        } finally {
+            capacity.release();
+        }
+    }
+
+    private Place withinCity(String city, String input, long deadline) throws InterruptedException {
+        String query = input.strip();
+        if (query.length() > 80) query = query.substring(0, 80);
+        String cacheKey = city + "|" + query;
+        Place cached = cached(positions, cacheKey);
+        if (cached != null) return cached;
+        Place place = findPlace(city, query, deadline);
+        if (place == null) {
+            String[] parts = COMPOUND.split(query, 2);
+            if (parts.length > 1 && parts[0].strip().length() >= 2) place = findPlace(city, parts[0].strip(), deadline);
+        }
+        if (place != null) remember(positions, cacheKey, place);
+        return place;
+    }
+
+    private Place findPlace(String city, String query, long deadline) throws InterruptedException {
+        var pois = get("/v5/place/text", Map.of("keywords", query, "region", city, "city_limit", "true", "page_size", "5"),
+                deadline).path("pois");
+        Place closest = null;
+        String target = comparable(query);
+        for (var poi : pois) {
+            if (!belongsTo(city, poi)) continue;
+            String name = poi.path("name").asText("");
+            String candidate = comparable(name);
+            Point position = readPoint(poi.path("location").asText(""));
+            if (candidate.isEmpty() || position == null) continue;
+            if (candidate.equals(target)) return new Place(name, position);
+            if (closest == null && (sameName(target, candidate) || !HAN.matcher(query).find())) closest = new Place(name, position);
+        }
+        return closest;
+    }
+
+    private List<Point> directions(Point from, Point to, String mode, long deadline) throws InterruptedException {
+        String cacheKey = mode + ':' + from.parameter() + ':' + to.parameter();
+        var cached = cached(routes, cacheKey);
+        if (cached != null) return cached;
+        var response = get("/v5/direction/" + mode,
+                Map.of("origin", from.parameter(), "destination", to.parameter(), "show_fields", "polyline"), deadline);
+        var path = readPath(response);
+        if (!path.isEmpty()) remember(routes, cacheKey, path);
+        return path;
+    }
+
+    private JsonNode get(String path, Map<String, String> arguments, long deadline) throws InterruptedException {
+        long delay = reserveDelay(deadline);
+        if (delay < 0) return json.missingNode();
+        if (delay > 0) TimeUnit.NANOSECONDS.sleep(delay);
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0) return json.missingNode();
+        var params = new StringBuilder("key=").append(encode(key));
+        arguments.forEach((name, value) -> params.append('&').append(name).append('=').append(encode(value)));
+        try {
+            var request = HttpRequest.newBuilder(URI.create("https://restapi.amap.com" + path + "?" + params))
+                    .timeout(Duration.ofNanos(Math.min(remaining, Duration.ofSeconds(5).toNanos()))).GET().build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 || response.body().length() > 1_000_000) return json.missingNode();
+            var result = json.readTree(response.body());
+            if (result == null) return json.missingNode();
+            if ("1".equals(result.path("status").asText())) return result;
+            if (List.of("10001", "10002", "10003", "10004", "10005", "10009", "10013", "10021").contains(result.path("infocode").asText())) {
+                throw unavailable();
+            }
+            return json.missingNode();
+        } catch (IOException ex) {
+            return json.missingNode();
+        }
+    }
+
+    static List<Point> readPath(JsonNode response) {
+        var points = new ArrayList<Point>();
+        for (var step : response.path("route").path("paths").path(0).path("steps")) {
+            for (String coordinate : step.path("polyline").asText("").split(";")) {
+                Point point = readPoint(coordinate);
+                if (point != null && (points.isEmpty() || !point.equals(points.getLast()))) points.add(point);
+            }
+        }
+        if (points.size() < 2) return List.of();
+        int stride = Math.max(1, (points.size() - 1) / 1499 + 1);
+        if (stride == 1) return points;
+        var reduced = new ArrayList<Point>();
+        for (int i = 0; i < points.size() - 1; i += stride) reduced.add(points.get(i));
+        reduced.add(points.getLast());
+        return reduced;
+    }
+
+    private static Point readPoint(String text) {
+        String[] parts = text.split(",", -1);
+        if (parts.length != 2) return null;
+        try {
+            double lng = Double.parseDouble(parts[0]);
+            double lat = Double.parseDouble(parts[1]);
+            return Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? new Point(lng, lat) : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private synchronized long reserveDelay(long deadline) {
+        long now = System.nanoTime();
+        long delay = Math.max(0, nextRequest - now);
+        if (now + delay >= deadline) return -1;
+        nextRequest = now + delay + SPACING;
+        return delay;
+    }
+
+    private synchronized <T> T cached(Map<String, Cached<T>> cache, String id) {
+        var item = cache.get(id);
+        return item != null && item.expires() > System.nanoTime() ? item.value() : null;
+    }
+
+    private synchronized <T> void remember(Map<String, Cached<T>> cache, String id, T value) {
+        if (cache.size() >= 300 && !cache.containsKey(id)) cache.remove(cache.keySet().iterator().next());
+        cache.put(id, new Cached<>(value, System.nanoTime() + Duration.ofMinutes(10).toNanos()));
+    }
+
+    private static String comparable(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+    }
+
+    private static boolean sameName(String first, String second) {
+        return Math.min(first.length(), second.length()) >= 2 && (first.contains(second) || second.contains(first));
+    }
+
+    private static boolean belongsTo(String city, JsonNode poi) {
+        if (city.matches("[0-9]{3,6}")) {
+            String area = poi.path("adcode").asText("");
+            return city.equals(poi.path("citycode").asText("")) || city.equals(area)
+                    || (city.length() == 6 && city.endsWith("00") && area.startsWith(city.substring(0, 4)));
+        }
+        String area = cityName(city);
+        return area.equals(cityName(poi.path("cityname").asText("")))
+                || area.equals(cityName(poi.path("adname").asText("")));
+    }
+
+    private static String cityName(String value) {
+        return comparable(value).replaceFirst("(?:市|地区|自治州|特别行政区)$", "");
+    }
+
+    private static double separationKm(Point from, Point to) {
+        double latitude = (from.lat + to.lat) / 2;
+        return 111.2 * Math.hypot(from.lat - to.lat, Math.cos(Math.toRadians(latitude)) * (from.lng - to.lng));
+    }
+
+    private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
+
+    private static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Amap route services are temporarily unavailable. Try again shortly.");
+    }
+}

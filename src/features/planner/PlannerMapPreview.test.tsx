@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PlannerMapPreview } from './PlannerMapPreview'
 import { loadAmap } from './amap'
+import type { TravelPlan } from './plannerPlan'
 
 vi.mock('./amap', () => ({ loadAmap: vi.fn() }))
 
@@ -12,6 +13,7 @@ it('shows live map controls after Amap finishes and destroys the map on unmount'
   const map = {
     on: vi.fn((_, callback: () => void) => { complete = callback }),
     zoomIn: vi.fn(), zoomOut: vi.fn(), setZoomAndCenter: vi.fn(), destroy: vi.fn(),
+    add: vi.fn(), remove: vi.fn(), setFitView: vi.fn(),
   }
   const provider = vi.fn()
   class MockMap {
@@ -20,12 +22,15 @@ it('shows live map controls after Amap finishes and destroys the map on unmount'
     zoomOut = map.zoomOut
     setZoomAndCenter = map.setZoomAndCenter
     destroy = map.destroy
+    add = map.add
+    remove = map.remove
+    setFitView = map.setFitView
 
     constructor(container: HTMLElement, options: unknown) {
       provider(container, options)
     }
   }
-  vi.mocked(loadAmap).mockResolvedValue({ Map: MockMap })
+  vi.mocked(loadAmap).mockResolvedValue({ Map: MockMap, Marker: class {}, Polyline: class {} })
   const { unmount } = render(<PlannerMapPreview />)
   await waitFor(() => expect(map.on).toHaveBeenCalledWith('complete', expect.any(Function)))
   expect(provider).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({
@@ -40,6 +45,65 @@ it('shows live map controls after Amap finishes and destroys the map on unmount'
   expect(map.setZoomAndCenter).toHaveBeenCalledWith(12, [116.3974, 39.9093])
   unmount()
   expect(map.destroy).toHaveBeenCalledOnce()
+})
+
+it('draws provider road geometry with day labels, and removes the old overlays when the plan is cleared', async () => {
+  const plan: TravelPlan = {
+    title: 'Day in Beijing', destination: 'Beijing', city: 'Beijing', mapCity: '北京市',
+    snapshot: 'Explore the center.', experiences: ['Visit the city center'], localFlavors: 'Try local noodles.',
+    days: [{ title: 'City center', stops: [
+      { place: 'Tiananmen Square', mapPlace: '天安门广场', start: '09:00', end: '10:00', notes: 'Walk around.' },
+      { place: 'Forbidden City', mapPlace: '故宫博物院', start: '10:30', end: '12:00', notes: 'Visit the museum.' },
+    ] }],
+  }
+  const first = { lng: 116.40, lat: 39.90 }
+  const last = { lng: 116.39, lat: 39.92 }
+  const request = vi.fn(async (path: string, _init?: RequestInit) => path === '/api/amap/config'
+    ? Response.json({ key: 'test-public-key' })
+    : Response.json({ status: 'ready', days: [{ number: 1,
+      stops: [
+        { label: 'Tiananmen Square', name: '天安门广场', order: 1, position: first },
+        { label: 'Forbidden City', name: '故宫博物院', order: 2, position: last },
+      ],
+      legs: [{ from: 1, to: 2, mode: 'walking', path: [first, { lng: 116.41, lat: 39.911 }, last] }],
+    }] }))
+  vi.stubGlobal('fetch', request)
+  let complete = () => {}
+  const draw = vi.fn()
+  const overlayAdd = vi.fn()
+  const overlayRemove = vi.fn()
+  const fit = vi.fn()
+  class TestMap {
+    on = vi.fn((_, listener: () => void) => { complete = listener })
+    destroy = vi.fn()
+    zoomIn = vi.fn()
+    zoomOut = vi.fn()
+    setZoomAndCenter = vi.fn()
+    add = overlayAdd
+    remove = overlayRemove
+    setFitView = fit
+  }
+  class TestPolyline {
+    constructor(options: unknown) { draw(options) }
+  }
+  vi.mocked(loadAmap).mockResolvedValue({ Map: TestMap, Marker: class {}, Polyline: TestPolyline })
+  const { rerender } = render(<PlannerMapPreview plan={plan} />)
+  await waitFor(() => expect(loadAmap).toHaveBeenCalled())
+  act(complete)
+  const day = await screen.findByRole('button', { name: 'Day 1' })
+  await waitFor(() => expect(draw).toHaveBeenCalledWith(expect.objectContaining({
+    path: [[116.4, 39.9], [116.41, 39.911], [116.39, 39.92]],
+  })))
+  expect(overlayAdd.mock.calls[0][0]).toHaveLength(3)
+  fireEvent.click(day)
+  expect(day).toHaveAttribute('aria-pressed', 'true')
+  const [, routeRequest] = request.mock.calls.find(([url]) => url === '/api/amap/itinerary')!
+  expect(JSON.parse(String(routeRequest?.body))).toMatchObject({
+    city: '北京市', days: [{ stops: [{ query: '天安门广场' }, { query: '故宫博物院' }] }],
+  })
+  rerender(<PlannerMapPreview />)
+  expect(screen.queryByRole('button', { name: 'Day 1' })).not.toBeInTheDocument()
+  expect(overlayRemove).toHaveBeenCalled()
 })
 
 it('reports a map configuration failure and allows trying again', async () => {

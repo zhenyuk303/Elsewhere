@@ -1,4 +1,6 @@
-type Center = [longitude: number, latitude: number]
+export type Center = [longitude: number, latitude: number]
+
+export type AmapOverlay = object
 
 export interface AmapInstance {
   on(event: 'complete', listener: () => void): void
@@ -6,10 +8,18 @@ export interface AmapInstance {
   zoomIn(): void
   zoomOut(): void
   setZoomAndCenter(zoom: number, center: Center): void
+  add(overlays: AmapOverlay[]): void
+  remove(overlays: AmapOverlay[]): void
+  setFitView(overlays: AmapOverlay[], immediately?: boolean, padding?: [number, number, number, number], maxZoom?: number): void
 }
 
-type Amap = {
+export type Amap = {
   Map: new (container: HTMLElement, options: { center: Center; zoom: number; viewMode: '2D' }) => AmapInstance
+  Marker: new (options: { position: Center; content: HTMLElement; anchor: 'bottom-center'; zIndex: number }) => AmapOverlay
+  Polyline: new (options: {
+    path: Center[]; strokeColor: string; strokeWeight: number; strokeOpacity: number
+    isOutline: boolean; outlineColor: string; borderWeight: number; lineJoin: 'round'; lineCap: 'round'
+  }) => AmapOverlay
 }
 
 declare global {

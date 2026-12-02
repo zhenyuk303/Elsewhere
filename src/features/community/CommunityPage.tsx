@@ -3,6 +3,7 @@ import { AssistantConversation, useAssistantConversation } from '../assistant/As
 import { newTravelId } from '../travel/travelApi'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { CommunityAuthorProfile } from './CommunityAuthorProfile'
+import { CommunityAssistantResults } from './CommunityAssistantResults'
 import { CommunityComposer } from './CommunityComposer'
 import { CommunityIcon } from './CommunityIcon'
 import { CommunityMessages } from './CommunityMessages'
@@ -12,9 +13,8 @@ import { communityRepository, type CommunityDraft,
   type CommunityDraftFields, type CommunityLibrary, type CommunityPost, type CommunityRepository } from './communityData'
 import { browserCommunitySocial, communityAuthor,
   type CommunityComment, type CommunitySocial, type CommunitySocialRepository } from './communitySocial'
-import { serverCommunity } from './communityApi'
+import { serverCommunity, serverEditorialMessages, type FeedPost } from './communityApi'
 import { useCommunityFeed } from './useCommunityFeed'
-import { editorialPosts } from './editorialPosts'
 import './community.css'
 
 const sections = [
@@ -47,6 +47,7 @@ type CommunityPageProps = {
   repository?: CommunityRepository
   socialRepository?: CommunitySocialRepository
   messagesRepository?: CommunityMessagesRepository
+  previewPosts?: readonly CommunityPost[]
 }
 
 export function CommunityPage(props: CommunityPageProps) {
@@ -54,9 +55,9 @@ export function CommunityPage(props: CommunityPageProps) {
 }
 
 function CommunityWorkspace({ ownerId, username, repository = communityRepository, socialRepository = browserCommunitySocial,
-  messagesRepository, persistent = false }: CommunityPageProps) {
+  messagesRepository, previewPosts = noSeedPosts, persistent = false }: CommunityPageProps) {
   const store = persistent ? serverCommunity : repository
-  const seedPosts = persistent || repository === communityRepository ? editorialPosts : noSeedPosts
+  const seedPosts = persistent ? noSeedPosts : previewPosts
   const [section, setSection] = useState<Section>('feed')
   const [library, setLibrary] = useState(emptyLibrary)
   const [loading, setLoading] = useState(true)
@@ -67,12 +68,14 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const conversation = useAssistantConversation('community')
   const showAssistant = section === 'search' && assistantOpen
   const [revision, setRevision] = useState(0)
-  const feed = useCommunityFeed(section, query, revision, persistent)
+  const [activityReady, setActivityReady] = useState(false)
+  const feed = useCommunityFeed(section, query, revision, persistent && activityReady)
   const [postLimit, setPostLimit] = useState(postPageSize)
   const [notice, setNotice] = useState('')
-  const [reading, setReading] = useState<{ id: string; anchor: HTMLButtonElement }>()
+  const [reading, setReading] = useState<{ id: string; anchor: HTMLButtonElement; post?: FeedPost }>()
+  const openingPost = useRef<AbortController | null>(null)
   const [composer, setComposer] = useState<{ anchor: HTMLButtonElement; draft?: CommunityDraft }>()
-  const [authorProfile, setAuthorProfile] = useState<{ post: CommunityPost; anchor: HTMLButtonElement }>()
+  const [authorProfile, setAuthorProfile] = useState<{ post: CommunityPost; anchor: HTMLButtonElement; posts?: FeedPost[]; error?: string }>()
   const [messageContactId, setMessageContactId] = useState<string>()
   const [social, setSocial] = useState(emptySocial)
   const [socialLoading, setSocialLoading] = useState(true)
@@ -90,6 +93,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
+    return () => openingPost.current?.abort()
   }, [])
 
   useEffect(() => {
@@ -119,17 +123,18 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     let active = true
     setSocialLoading(true)
     async function loadSocial() {
-      const browser = await socialRepository.list(ownerId).catch(error => {
-        if (!persistent) throw error
-        return emptySocial
-      })
-      return persistent ? { ...browser, following: [
-        ...browser.following.filter(contact => !contact.id.startsWith('account:')), ...await serverCommunity.following(),
-      ] } : browser
+      if (!persistent) return socialRepository.list(ownerId)
+      try {
+        await serverCommunity.importEditorialActivity(ownerId)
+      } catch {
+        if (active) setNotice('Some activity saved in this browser could not be migrated. Reopen Community to retry.')
+      }
+      if (active) setActivityReady(true)
+      return { ...emptySocial, following: await serverCommunity.following() }
     }
     loadSocial().then(data => {
       if (!active) return
-      setSocial(data)
+      setSocial(current => persistent ? { ...current, following: data.following } : data)
       setSocialError('')
     }).catch(() => {
       if (active) setSocialError('Saved follows and comments could not be read.')
@@ -156,23 +161,16 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
 
   const allPosts = [...(persistent ? feed.posts : library.posts), ...seedPosts]
   const liked = new Set([...library.likedIds, ...feed.posts.filter(post => post.liked).map(post => post.id)])
-  const visible = section === 'mine' ? allPosts.filter(post => post.ownerId === ownerId)
+  if (reading?.post?.liked) liked.add(reading.id)
+  const visible = persistent ? allPosts
+    : section === 'mine' ? allPosts.filter(post => post.ownerId === ownerId)
     : section === 'likes' ? allPosts.filter(post => liked.has(post.id))
-    : section === 'search' ? (query.trim() ? allPosts.filter(post => post.ownerId !== null && persistent || matchesPost(post, query)) : [])
+    : section === 'search' ? (query.trim() ? allPosts.filter(post => matchesPost(post, query)) : [])
     : allPosts
-  const visibleEditorial = visible.filter(post => post.ownerId === null)
-  const editorialStart = section === 'feed' ? feedBatch.start : 0
-  const editorialEnd = editorialStart + postLimit
-  const hasMoreEditorial = visibleEditorial.length > editorialEnd
-  const feedBusy = loading || feed.pending
-  const displayed = persistent
-    ? [...visible.filter(post => post.ownerId !== null), ...visibleEditorial.slice(editorialStart, editorialEnd)]
+  const feedBusy = loading || feed.pending || (persistent && !activityReady)
+  const displayed = persistent ? visible
     : section === 'feed' ? visible.slice(feedBatch.start, feedBatch.start + postPageSize) : visible.slice(0, postLimit)
-  const currentPostId = persistent && openedPostIsReal(reading?.id) ? reading?.id : undefined
-
-  function openedPostIsReal(id: string | undefined) {
-    return allPosts.some(post => post.id === id && post.ownerId !== null)
-  }
+  const currentPostId = persistent ? reading?.id : undefined
 
   useEffect(() => {
     if (!currentPostId) return
@@ -188,20 +186,35 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     })
     return () => { controller.abort(); setCommentsLoading(false) }
   }, [currentPostId])
-  const openedPost = reading && allPosts.find(post => post.id === reading.id)
+  const openedPost = reading && (reading.post ?? allPosts.find(post => post.id === reading.id))
   const profileContact = authorProfile && communityAuthor(authorProfile.post)
+  const profileId = profileContact?.id
   const profileFollowed = !!profileContact && social.following.some(contact => contact.id === profileContact.id)
   const label = section === 'feed' ? 'Community' : sections.find(option => option.id === section)?.label
 
+  useEffect(() => {
+    if (!persistent || !profileId?.startsWith('sample:')) return
+    const request = new AbortController()
+    serverCommunity.authorPosts(profileId, request.signal).then(posts => {
+      if (!request.signal.aborted) setAuthorProfile(current => current && { ...current, posts })
+    }).catch(() => {
+      if (!request.signal.aborted) setAuthorProfile(current => current && { ...current, error: 'Could not load all posts by this author.' })
+    })
+    return () => { request.abort() }
+  }, [persistent, profileId])
+
   async function toggleLike(id: string) {
     if (loading || pendingLikes.current.has(id)) return
-    const isRemote = persistent && openedPostIsReal(id)
+    const isRemote = persistent
     const request = isRemote ? serverCommunity.setLike(id, !liked.has(id)) : repository.toggleLike(ownerId, id)
     pendingLikes.current.set(id, request)
     try {
       const isLiked = await request
       if (isRemote) {
         feed.like(id, isLiked)
+        setReading(current => current?.id === id && current.post ? { ...current, post: { ...current.post,
+          liked: isLiked, likeCount: current.post.likeCount + Number(isLiked) - Number(current.post.liked),
+        } } : current)
         setNotice('')
         return
       }
@@ -221,8 +234,40 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   }
 
   function closeAssistant() {
+    openingPost.current?.abort()
     setAssistantOpen(false)
     assistantToggle.current?.focus({ preventScroll: true })
+  }
+
+  function openPost(id: string, anchor: HTMLButtonElement) {
+    openingPost.current?.abort()
+    setReading({ id, anchor })
+  }
+
+  async function openRelated(id: string, anchor: HTMLButtonElement) {
+    if (allPosts.some(post => post.id === id)) {
+      openPost(id, anchor)
+      return
+    }
+    openingPost.current?.abort()
+    if (!persistent) {
+      setNotice('This post is unavailable.')
+      return
+    }
+    const request = new AbortController()
+    openingPost.current = request
+    setNotice('Opening post…')
+    try {
+      const post = await serverCommunity.post(id, request.signal)
+      if (!request.signal.aborted && anchor.isConnected) {
+        setReading({ id: post.id, post, anchor })
+        setNotice('')
+      }
+    } catch {
+      if (!request.signal.aborted) setNotice('Could not open the original post. Try again.')
+    } finally {
+      if (openingPost.current === request) openingPost.current = null
+    }
   }
 
   function dismissComposer() {
@@ -242,7 +287,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   async function toggleFollow() {
     if (socialLoading || !authorProfile || !profileContact || authorProfile.post.ownerId === ownerId) return
     const follow = !profileFollowed
-    if (persistent && profileContact.id.startsWith('account:')) {
+    if (persistent) {
       setSocialLoading(true)
       try {
         await serverCommunity.setFollowing(profileContact.id, follow)
@@ -256,7 +301,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
       const others = current.following.filter(contact => contact.id !== profileContact.id)
       return { ...current, following: follow ? [profileContact, ...others] : others }
     })
-    if (!persistent || !profileContact.id.startsWith('account:')) {
+    if (!persistent) {
       void persistSocial(socialRepository.setFollowing(ownerId, profileContact, follow))
     }
   }
@@ -274,7 +319,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   async function addComment(post: CommunityPost, body: string, replyTo?: string) {
     const thread = social.comments[post.id] ?? noComments
     if (socialLoading || !body.trim() || (replyTo && (post.ownerId !== ownerId || !thread.some(comment => comment.id === replyTo && !comment.replyTo)))) return
-    if (persistent && post.ownerId !== null) {
+    if (persistent) {
       const previous = pendingComment.current
       const id = previous?.post === post.id && previous.body === body && previous.replyTo === replyTo ? previous.id : newTravelId()
       pendingComment.current = { post: post.id, body, replyTo, id }
@@ -329,7 +374,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     </nav>
     <div className={showAssistant ? 'community-workspace community-workspace--with-assistant' : 'community-workspace'}>
       {section === 'messages' ? <CommunityMessages ownerId={ownerId} followed={persistent ? social.following.filter(contact => !contact.id.startsWith('account:')) : social.following} initialContactId={messageContactId}
-        repository={messagesRepository} /> : (
+        repository={messagesRepository ?? (persistent ? serverEditorialMessages : undefined)} /> : (
         <>
           {(section === 'feed' || section === 'mine') && (
             <div className="community-toolbar">
@@ -338,9 +383,8 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
                   aria-label="Refresh posts" title="Refresh posts" onClick={() => {
                     setNotice('')
                     if (persistent) {
-                      setFeedBatch({ start: hasMoreEditorial ? editorialEnd : 0 })
-                      setPostLimit(postPageSize)
-                      setRevision(value => value + 1)
+                      setFeedBatch({ start: 0 })
+                      feed.refresh()
                     } else {
                       setLoading(true)
                       setRefresh({ start: feedBatch.start + displayed.length })
@@ -383,10 +427,8 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
                 </button>
               </header>
               <AssistantConversation conversation={conversation} inputPlaceholder="Ask about community posts">
-                <section className="community-assistant-related" aria-labelledby="community-assistant-related-title">
-                  <h3 id="community-assistant-related-title">Related posts</h3>
-                  <p>No related posts yet.</p>
-                </section>
+                <CommunityAssistantResults search={conversation.result?.search} pending={conversation.pending}
+                  failed={!!conversation.error} localPosts={seedPosts} onOpen={(post, anchor) => void openRelated(post.id, anchor)} />
               </AssistantConversation>
             </aside>
           )}
@@ -411,13 +453,11 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
                 <div id="community-post-grid" className="community-post-grid" ref={postGrid}>
                   {displayed.map((post, index) => <CommunityPostCard key={post.id} post={post} liked={liked.has(post.id)} loading={loading}
                     priority={index < 6}
-                    onLike={id => void toggleLike(id)} onOpen={(id, anchor) => setReading({ id, anchor })} />)}
+                    onLike={id => void toggleLike(id)} onOpen={openPost} />)}
                 </div>
-                {persistent && (feed.hasMore || hasMoreEditorial) && <div className="community-pager">
-                  <button type="button" aria-controls="community-post-grid" disabled={feed.loadingMore || feed.pending} onClick={() => {
-                    if (feed.hasMore) void feed.loadMore()
-                    else setPostLimit(value => value + postPageSize)
-                  }}>Show more posts</button>
+                {persistent && feed.hasMore && <div className="community-pager">
+                  <button type="button" aria-controls="community-post-grid" disabled={feed.loadingMore || feed.pending}
+                    onClick={() => void feed.loadMore()}>Show more posts</button>
                 </div>}
                 {!persistent && section !== 'feed' && visible.length > postPageSize && <div className="community-pager">
                   <p role="status">{displayed.length} of {visible.length} posts</p>
@@ -432,7 +472,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
               </>
             ) : (
               <p className="community-empty">
-                {loading || feed.pending ? 'Loading posts…' : section === 'mine' ? 'Your published posts will appear here.'
+                {feedBusy ? 'Loading posts…' : section === 'mine' ? 'Your published posts will appear here.'
                   : section === 'likes' ? 'Tap a heart to keep a post here.'
                   : section === 'feed' ? 'No posts yet.'
                   : query.trim() ? 'No posts match your search.' : 'Find posts by title, place or author.'}
@@ -451,10 +491,10 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
       onComment={(body, replyTo) => addComment(openedPost, body, replyTo)}
       onDismiss={() => { restoreFocus(reading.anchor); setReading(undefined) }} />}
     {authorProfile && profileContact && <CommunityAuthorProfile contact={profileContact} anchor={authorProfile.anchor}
-      own={authorProfile.post.ownerId === ownerId} followed={profileFollowed} loading={socialLoading} error={socialError}
-      posts={allPosts.filter(post => communityAuthor(post).id === profileContact.id)}
+      own={authorProfile.post.ownerId === ownerId} followed={profileFollowed} loading={socialLoading} error={socialError || authorProfile.error || ''}
+      posts={authorProfile.posts ?? allPosts.filter(post => communityAuthor(post).id === profileContact.id)}
       onFollow={() => void toggleFollow()} onMessage={persistent && profileContact.id.startsWith('account:') ? undefined : messageAuthor}
-      onPost={id => setReading(current => current && { ...current, id })}
+      onPost={id => { if (reading) void openRelated(id, reading.anchor) }}
       onDismiss={() => setAuthorProfile(undefined)} />}
     {composer && <CommunityComposer ownerId={ownerId} anchor={composer.anchor} draft={composer.draft} repository={store} persistent={persistent}
       onDismiss={dismissComposer} onSaveDraft={saveDraft} onPublish={publish} />}

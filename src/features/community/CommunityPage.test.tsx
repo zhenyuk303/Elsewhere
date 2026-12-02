@@ -1,10 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import * as cardEntrance from '../transition/animateCardEntrance'
-import { CommunityPage } from './CommunityPage'
+import { CommunityPage as Workspace } from './CommunityPage'
+import type { ComponentProps } from 'react'
 import { communityRepository, type CommunityLibrary, type CommunityPost } from './communityData'
 
-const { editorialFixtures } = vi.hoisted(() => ({ editorialFixtures: [] as CommunityPost[] }))
-vi.mock('./editorialPosts', () => ({ editorialPosts: editorialFixtures }))
+const editorialFixtures: CommunityPost[] = []
+function CommunityPage(props: ComponentProps<typeof Workspace>) {
+  return <Workspace {...props} previewPosts={editorialFixtures} />
+}
 
 vi.mock('./communityData', async importOriginal => {
   const actual = await importOriginal<typeof import('./communityData')>()
@@ -48,6 +51,7 @@ it('shows the same avatar on an editorial author’s cards, post reader and prof
   const post: CommunityPost = {
     id: 'first-note', ownerId: null, author: '阿榆', title: 'A walk through the garden',
     publishedAt: '', likeCount: 0, body: '', city: '北京', province: '北京', photos: [],
+    editorial: { subject: 'Garden', avatar: '/images/avatars/avatar-01.webp' },
   }
   editorialFixtures.push(post, { ...post, id: 'second-note', title: 'A gate worth finding' })
   render(<CommunityPage ownerId={99} username="Traveler" />)
@@ -66,9 +70,9 @@ it('shows the same avatar on an editorial author’s cards, post reader and prof
   expect(within(screen.getByRole('dialog', { name: '阿榆' })).getByAltText('')).toHaveAttribute('src', avatar)
 })
 
-it('resolves the avatar for an editorial contact followed before images were added', async () => {
+it('shows the saved avatar for a followed editorial contact', async () => {
   window.localStorage.setItem('elsewhere:community:social:v1:99', JSON.stringify({
-    following: [{ id: 'sample:阿榆', name: '阿榆', initials: '阿' }], comments: {},
+    following: [{ id: 'sample:阿榆', name: '阿榆', initials: '阿', avatar: '/images/avatars/avatar-01.webp' }], comments: {},
   }))
   render(<CommunityPage ownerId={99} username="Traveler" />)
 

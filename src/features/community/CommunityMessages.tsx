@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CommunityAvatar } from './CommunityAvatar'
+import { serverEditorialMessages } from './communityApi'
 import { browserCommunityMessages, type CommunityMessage, type CommunityMessagesRepository,
   type CommunityMessageThreads } from './communityMessagesData'
 import type { CommunityContact } from './communitySocial'
@@ -27,6 +28,7 @@ export function CommunityMessages({ ownerId, ...props }: MessageProps) {
 
 function MessageWorkspace({ ownerId, followed, initialContactId, repository = browserCommunityMessages }: MessageProps) {
   const isDemo = repository === browserCommunityMessages
+  const isPrivate = repository === serverEditorialMessages
   const contacts = isDemo ? [...followed, ...friends.filter(friend => !followed.some(contact => contact.id === friend.id))] : followed
   const [threads, setThreads] = useState<CommunityMessageThreads>({})
   const [selectedId, setSelected] = useState(initialContactId)
@@ -107,7 +109,8 @@ function MessageWorkspace({ ownerId, followed, initialContactId, repository = br
 
     {friend ? <div className="community-message-chat">
       <header className="community-message-chat-head">
-        <div><h3>{friend.name}</h3>{isDemo && <p>Demo chat · saved in this browser</p>}</div>
+        <div><h3>{friend.name}</h3>{isDemo && <p>Demo chat · saved in this browser</p>}
+          {isPrivate && <p>Private notes · only visible to you</p>}</div>
         <CommunityAvatar contact={friend} className="community-message-avatar" />
       </header>
       <div ref={timeline} className="community-message-timeline" role="log"
@@ -122,9 +125,9 @@ function MessageWorkspace({ ownerId, followed, initialContactId, repository = br
         </div>}
       </div>
       <form className="community-message-composer" onSubmit={event => void send(event)}>
-        <label htmlFor={`community-message-${ownerId}`}>Message to {friend.name}</label>
+        <label htmlFor={`community-message-${ownerId}`}>{isPrivate ? `Note for ${friend.name}` : `Message to ${friend.name}`}</label>
         <textarea ref={composer} id={`community-message-${ownerId}`} value={draft} rows={3}
-          placeholder="Write a message…" maxLength={4000}
+          placeholder={isPrivate ? 'Write a private note…' : 'Write a message…'} maxLength={4000}
           onChange={event => setDrafts(current => ({ ...current, [selected]: event.target.value }))}
           onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -133,8 +136,8 @@ function MessageWorkspace({ ownerId, followed, initialContactId, repository = br
             }
           }} />
         <div className="community-message-send-row">
-          <span>Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" disabled={loading || sending || !draft.trim()}>Send</button>
+          <span>{isPrivate ? 'Enter to save' : 'Enter to send'} · Shift + Enter for a new line</span>
+          <button type="submit" disabled={loading || sending || !draft.trim()}>{isPrivate ? 'Save' : 'Send'}</button>
         </div>
         <p className="community-message-storage" role="status">{error}</p>
       </form>

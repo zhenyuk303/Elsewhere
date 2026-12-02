@@ -3,11 +3,13 @@ package com.elsewhere;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import jakarta.validation.Validator;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,14 +25,16 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({AssistantController.class, AmapController.class})
+@WebMvcTest({AssistantController.class, AmapController.class, AmapItineraryController.class})
 @TestPropertySource(properties = {"AMAP_JS_KEY=test-public-key", "AMAP_SECURITY_JS_CODE=test-server-code"})
 class AssistantEndpointsTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired Validator validator;
     @MockitoBean AuthService auth;
-    @MockitoBean DeepSeekAssistant assistant;
+    @MockitoBean PlannerAssistant assistant;
+    @MockitoBean CommunitySearchAssistant search;
+    @MockitoBean AmapItinerary itinerary;
 
     private final Cookie session = new Cookie(AuthController.COOKIE, "test-session");
 
@@ -45,19 +49,19 @@ class AssistantEndpointsTest {
         String payload = "{\"scope\":\"planner\",\"messages\":[{\"role\":\"user\",\"content\":\"What can I see in the morning?\"}]}";
         mvc.perform(post("/api/assistant/chat").contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isUnauthorized());
-        when(assistant.answer(eq("planner"), isNull(), anyList()))
+        when(assistant.answer(isNull(), anyList()))
                 .thenReturn(new AssistantController.Reply("Visit the Temple of Heaven.", null));
         mvc.perform(post("/api/assistant/chat").cookie(session).contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isOk()).andExpect(content().json("{\"answer\":\"Visit the Temple of Heaven.\"}"));
         mvc.perform(post("/api/assistant/chat").cookie(session).contentType(MediaType.APPLICATION_JSON)
                         .content(payload.replace("\"role\":\"user\"", "\"role\":\"assistant\"")))
                 .andExpect(status().isBadRequest());
-        verify(assistant, times(1)).answer(anyString(), isNull(), anyList());
+        verify(assistant, times(1)).answer(isNull(), anyList());
     }
 
     @Test
     void plannerValidatesTheProviderItineraryAndReturnsItToTheClient() throws Exception {
-        var provider = new DeepSeekAssistant(json, validator, "");
+        var provider = new PlannerAssistant(json, validator, mock(ChatModelProvider.class));
         String generated = """
                 {"answer":"Here is your plan.","plan":{"title":"One day in Hangzhou",
                 "destination":"Hangzhou, China","city":"Hangzhou","province":"Zhejiang",
@@ -70,12 +74,52 @@ class AssistantEndpointsTest {
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> provider.readPlanReply("null"))
                 .isInstanceOf(ResponseStatusException.class);
-        when(assistant.answer(eq("planner"), isNull(), anyList())).thenReturn(reply);
+        when(assistant.answer(isNull(), anyList())).thenReturn(reply);
         mvc.perform(post("/api/assistant/chat").cookie(session).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"scope\":\"planner\",\"messages\":[{\"role\":\"user\",\"content\":\"Plan one day in Hangzhou.\"}]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plan.title").value("One day in Hangzhou"))
                 .andExpect(jsonPath("$.plan.days[0].stops[0].place").value("West Lake"));
+    }
+
+    @Test
+    void sourceAndModelFailuresDoNotHideIndependentlyRetrievedPosts() throws Exception {
+        var posts = mock(TravelCommunity.class);
+        var web = mock(CommunityWebSearch.class);
+        var model = mock(ChatModelProvider.class);
+        var catalog = mock(EditorialCatalog.class);
+        when(catalog.entries()).thenReturn(List.of(new EditorialCatalog.Entry("ne-temple-heaven", "北京天坛", "祈年殿",
+                "北京", "北京", "Nana看海", "Temple of Heaven", List.of())));
+        var assistant = new CommunitySearchAssistant(posts, catalog, web, model, json);
+        when(posts.publishedSearchDocuments(anyList())).thenThrow(new DataAccessResourceFailureException("unavailable"));
+        when(web.search(anyString())).thenReturn(new CommunityWebSearch.Result("unavailable", List.of()));
+        when(model.complete(any())).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+        var result = assistant.answer(List.of(new AssistantController.Message("user", "结合社区帖子和网上信息，推荐北京天坛。"))).search();
+        assertThat(result.communityStatus()).isEqualTo("unavailable");
+        assertThat(result.webStatus()).isEqualTo("unavailable");
+        assertThat(result.modelStatus()).isEqualTo("unavailable");
+        assertThat(result.posts()).extracting(CommunitySearchAssistant.RelatedPost::id).contains("ne-temple-heaven");
+        assertThat(result.sources()).isEmpty();
+    }
+
+    @Test
+    void routesRequireAuthenticationAndKeepOnlyRealProviderGeometry() throws Exception {
+        String plan = "{\"city\":\"北京\",\"days\":[{\"stops\":[{\"label\":\"故宫\",\"query\":\"故宫博物院\"}]}]}";
+        mvc.perform(post("/api/amap/itinerary").contentType(MediaType.APPLICATION_JSON).content(plan))
+                .andExpect(status().isUnauthorized());
+        when(itinerary.map(any())).thenReturn(new AmapItinerary.Result("unresolved", List.of()));
+        mvc.perform(post("/api/amap/itinerary").cookie(session).contentType(MediaType.APPLICATION_JSON).content(plan))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("unresolved"));
+        mvc.perform(post("/api/amap/itinerary").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                        .content(plan.replace("{\"label\":\"故宫\",\"query\":\"故宫博物院\"}", "")))
+                .andExpect(status().isBadRequest());
+        var data = json.readTree("""
+                {"route":{"paths":[{"steps":[{"polyline":"116.4,39.9;116.41,39.91"},
+                 {"polyline":"116.41,39.91;999,999;116.42,39.92"}]}]}}
+                """);
+        assertThat(AmapItinerary.readPath(data)).containsExactly(new AmapItinerary.Point(116.4, 39.9),
+                new AmapItinerary.Point(116.41, 39.91), new AmapItinerary.Point(116.42, 39.92));
+        assertThat(AmapItinerary.readPath(json.createObjectNode())).isEmpty();
     }
 
     @Test

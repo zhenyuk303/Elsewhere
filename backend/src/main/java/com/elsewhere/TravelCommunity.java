@@ -1,5 +1,6 @@
 package com.elsewhere;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,12 +36,23 @@ class TravelCommunity {
                              List<Photo> photos, List<TravelGuides.Day> itinerary, String itinerarySource) {}
     public record Content(String title, String body, String city, String province, List<Photo> photos, Attachment attachment) {}
     public record Draft(String id, Instant updatedAt, @JsonUnwrapped Content content) {}
-    public record Post(String id, long ownerId, String author, Instant publishedAt, int likeCount, boolean liked,
-                       @JsonUnwrapped Content content) {}
+    public record Editorial(String subject, String avatar) {}
+    public record Post(String id, Long ownerId, String author, Instant publishedAt, int likeCount, boolean liked,
+                       @JsonUnwrapped Content content, @JsonInclude(JsonInclude.Include.NON_NULL) Editorial editorial) {
+        Post(String id, long ownerId, String author, Instant publishedAt, int likeCount, boolean liked, Content content) {
+            this(id, ownerId, author, publishedAt, likeCount, liked, content, null);
+        }
+    }
     public record Feed(List<Post> posts, String nextCursor) {}
+    record SearchDocument(String id, String author, Content content) {}
     public record CommentWrite(@NotNull UUID id, @NotBlank @Size(max = 2000) String body, UUID replyTo) {}
-    public record Comment(String id, long ownerId, String author, String body, Instant createdAt, String replyTo) {}
-    public record Contact(String id, String name, String initials) {}
+    public record Comment(String id, long ownerId, String author, String body, Instant createdAt, String replyTo,
+                          @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean privateLegacy) {
+        Comment(String id, long ownerId, String author, String body, Instant createdAt, String replyTo) {
+            this(id, ownerId, author, body, createdAt, replyTo, false);
+        }
+    }
+    public record Contact(String id, String name, String initials, String avatar) {}
     private record Stored(String id, long owner, Content content, Timestamp published, long sequence) {}
 
     private static final String SELECT_POST = """
@@ -54,17 +66,36 @@ class TravelCommunity {
     private final TravelGuides guides;
     private final FootprintService footprints;
     private final TravelMedia media;
+    private final EditorialCatalog editorial;
+    private final EditorialActivity activity;
 
-    TravelCommunity(JdbcTemplate jdbc, ObjectMapper json, TravelGuides guides, FootprintService footprints, TravelMedia media) {
+    TravelCommunity(JdbcTemplate jdbc, ObjectMapper json, TravelGuides guides, FootprintService footprints, TravelMedia media,
+                    EditorialCatalog editorial, EditorialActivity activity) {
         this.jdbc = jdbc;
         this.json = json;
         this.guides = guides;
         this.footprints = footprints;
         this.media = media;
+        this.editorial = editorial;
+        this.activity = activity;
     }
 
     Feed feed(long viewer, String section, String query, String cursor, int limit) {
         if (query.length() > 160 || limit < 1 || limit > 50) throw invalid("Invalid feed filters");
+        if (!List.of("feed", "mine", "likes").contains(section)) throw invalid("Invalid feed section");
+        if ("mine".equals(section)) return memberFeed(viewer, section, query, cursor, limit);
+        boolean nextEditorial = cursor != null && !isMemberPost(cursor);
+        var page = new ArrayList<Post>();
+        if (!nextEditorial) {
+            Feed members = memberFeed(viewer, section, query, cursor, limit);
+            if (members.nextCursor != null) return members;
+            page.addAll(members.posts);
+        }
+        page.addAll(editorial.feed(viewer, section, query, nextEditorial ? cursor : null, limit + 1 - page.size()));
+        return page.size() > limit ? new Feed(page.subList(0, limit), page.get(limit - 1).id) : new Feed(page, null);
+    }
+
+    private Feed memberFeed(long viewer, String section, String query, String cursor, int limit) {
         var sql = new StringBuilder(SELECT_POST).append(" WHERE p.published_at IS NOT NULL");
         var params = new ArrayList<Object>();
         params.add(viewer);
@@ -80,7 +111,7 @@ class TravelCommunity {
         if (!query.isBlank()) {
             for (String word : normalize(query).strip().split("\\s+")) {
                 sql.append(" AND (p.search_text LIKE ? ESCAPE '!' OR LOWER(u.username) LIKE ? ESCAPE '!')");
-                String pattern = "%" + word.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+                String pattern = searchPattern(word);
                 params.add(pattern);
                 params.add(pattern);
             }
@@ -105,6 +136,29 @@ class TravelCommunity {
     List<Draft> drafts(long owner) {
         return jdbc.query("SELECT id,content,updated_at FROM community_posts WHERE user_id=? AND published_at IS NULL ORDER BY updated_at DESC",
                 (rs, row) -> new Draft(rs.getString("id"), rs.getTimestamp("updated_at").toInstant(), decode(rs.getString("content"))), owner);
+    }
+
+    List<SearchDocument> publishedSearchDocuments(List<String> terms) {
+        var sql = new StringBuilder("SELECT p.id,p.content,u.username FROM community_posts p JOIN users u ON u.id=p.user_id "
+                + "WHERE p.published_at IS NOT NULL");
+        var args = new ArrayList<String>();
+        if (!terms.isEmpty()) {
+            String match = "(p.search_text LIKE ? ESCAPE '!' OR LOWER(u.username) LIKE ? ESCAPE '!')";
+            sql.append(" AND (").append(String.join(" OR ", java.util.Collections.nCopies(terms.size(), match))).append(")");
+            for (String term : terms) {
+                args.add(searchPattern(term));
+                args.add(searchPattern(term));
+            }
+        }
+        sql.append(" ORDER BY p.published_at DESC,p.seq DESC LIMIT 80");
+        return jdbc.query(sql.toString(), (rs, row) -> {
+            var id = rs.getString("id");
+            return new SearchDocument(id, rs.getString("username"), publicContent(id, decode(rs.getString("content"))));
+        }, args.toArray());
+    }
+
+    static String searchPattern(String word) {
+        return "%" + word.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
     @Transactional
@@ -136,6 +190,7 @@ class TravelCommunity {
     }
 
     Post post(long viewer, String id) {
+        if (!isMemberPost(id)) return editorial.post(viewer, id);
         return jdbc.query(SELECT_POST + " WHERE p.id=? AND p.published_at IS NOT NULL", (rs, row) ->
                 new Post(id, rs.getLong("user_id"), rs.getString("username"), rs.getTimestamp("published_at").toInstant(),
                         rs.getInt("likes"), rs.getBoolean("liked"), publicContent(id, decode(rs.getString("content")))), viewer, id)
@@ -148,9 +203,10 @@ class TravelCommunity {
         return media.get(post.owner, imageId);
     }
 
-    List<Comment> comments(String postId, int limit, String after) {
-        requirePublished(postId);
+    List<Comment> comments(long viewer, String postId, int limit, String after) {
         if (limit < 1 || limit > 100) throw invalid("Invalid comment page size");
+        if (!isMemberPost(postId)) return activity.comments(viewer, postId, limit, after);
+        requirePublished(postId);
         long cursor = 0;
         if (after != null) cursor = jdbc.query("SELECT seq FROM community_comments WHERE id=? AND post_id=?",
                 (rs, row) -> rs.getLong(1), after, postId).stream().findFirst().orElseThrow(TravelCommunity::missing);
@@ -164,6 +220,7 @@ class TravelCommunity {
 
     @Transactional
     public Comment comment(AuthService.User user, String postId, CommentWrite write) {
+        if (!isMemberPost(postId)) return activity.comment(user, postId, write);
         Stored post = requirePublished(postId);
         String replyTo = write.replyTo == null ? null : write.replyTo.toString();
         if (replyTo != null && (post.owner != user.id() || jdbc.queryForList(
@@ -184,6 +241,10 @@ class TravelCommunity {
     }
 
     void like(long owner, String id, boolean liked) {
+        if (!isMemberPost(id)) {
+            activity.like(owner, id, liked);
+            return;
+        }
         requirePublished(id);
         if (!liked) jdbc.update("DELETE FROM community_likes WHERE user_id=? AND post_id=?", owner, id);
         else {
@@ -193,12 +254,21 @@ class TravelCommunity {
     }
 
     List<Contact> following(long owner) {
-        return jdbc.query("SELECT u.id,u.username FROM community_follows f JOIN users u ON u.id=f.followed_id WHERE f.user_id=? ORDER BY u.id",
+        var contacts = new ArrayList<>(activity.following(owner));
+        contacts.addAll(jdbc.query("SELECT u.id,u.username FROM community_follows f JOIN users u ON u.id=f.followed_id WHERE f.user_id=? ORDER BY u.id",
                 (rs, row) -> new Contact("account:" + rs.getLong(1), rs.getString(2),
-                        rs.getString(2).substring(0, rs.getString(2).offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT)), owner);
+                        rs.getString(2).substring(0, rs.getString(2).offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT), null), owner));
+        return contacts;
     }
 
-    void follow(long owner, long other, boolean following) {
+    void follow(long owner, String id, boolean following) {
+        if (id.startsWith("sample:")) {
+            activity.follow(owner, id, following);
+            return;
+        }
+        long other;
+        try { other = Long.parseLong(id); }
+        catch (NumberFormatException ex) { throw missing(); }
         if (owner == other || jdbc.queryForList("SELECT id FROM users WHERE id=?", Long.class, other).isEmpty()) throw missing();
         if (!following) jdbc.update("DELETE FROM community_follows WHERE user_id=? AND followed_id=?", owner, other);
         else {
@@ -281,7 +351,7 @@ class TravelCommunity {
         return post;
     }
 
-    private static String searchText(Content content) {
+    static String searchText(Content content) {
         var terms = new ArrayList<>(List.of(content.title, content.body, content.city, content.province));
         if (content.attachment != null) {
             terms.add(content.attachment.body);
@@ -302,7 +372,12 @@ class TravelCommunity {
         try { return json.readValue(value, Content.class); }
         catch (JsonProcessingException ex) { throw new IllegalStateException("Could not read community post", ex); }
     }
-    private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Community record not found"); }
-    private static ResponseStatusException invalid(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
-    private static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
+    private static boolean isMemberPost(String id) {
+        try { return UUID.fromString(id).toString().equalsIgnoreCase(id); }
+        catch (IllegalArgumentException ex) { return false; }
+    }
+
+    static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Community record not found"); }
+    static ResponseStatusException invalid(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
+    static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
 }

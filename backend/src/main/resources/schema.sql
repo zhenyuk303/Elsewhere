@@ -145,3 +145,66 @@ CREATE TABLE IF NOT EXISTS community_follows (
   CONSTRAINT fk_community_follow_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_community_follow_author FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS community_editorial_authors (
+  id VARCHAR(160) NOT NULL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  avatar VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS community_editorial_posts (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  author_id VARCHAR(160) NOT NULL,
+  feed_order INT NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  body LONGTEXT NOT NULL,
+  city VARCHAR(120) NOT NULL,
+  province VARCHAR(120) NOT NULL,
+  subject VARCHAR(255) NOT NULL,
+  photos LONGTEXT NOT NULL,
+  search_text LONGTEXT NOT NULL,
+  INDEX idx_editorial_feed (feed_order, id),
+  CONSTRAINT fk_editorial_post_author FOREIGN KEY (author_id) REFERENCES community_editorial_authors(id)
+);
+
+CREATE TABLE IF NOT EXISTS community_editorial_likes (
+  user_id BIGINT NOT NULL,
+  post_id VARCHAR(36) NOT NULL,
+  PRIMARY KEY (user_id, post_id),
+  INDEX idx_editorial_like_post (post_id),
+  CONSTRAINT fk_editorial_like_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_editorial_like_post FOREIGN KEY (post_id) REFERENCES community_editorial_posts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_editorial_comments (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE,
+  post_id VARCHAR(36) NOT NULL,
+  user_id BIGINT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP(6) NOT NULL,
+  private_legacy BOOLEAN NOT NULL DEFAULT FALSE,
+  INDEX idx_editorial_comment_thread (post_id, seq),
+  CONSTRAINT fk_editorial_comment_post FOREIGN KEY (post_id) REFERENCES community_editorial_posts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_editorial_comment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_editorial_follows (
+  user_id BIGINT NOT NULL,
+  author_id VARCHAR(160) NOT NULL,
+  PRIMARY KEY (user_id, author_id),
+  CONSTRAINT fk_editorial_follow_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_editorial_follow_author FOREIGN KEY (author_id) REFERENCES community_editorial_authors(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_editorial_messages (
+  user_id BIGINT NOT NULL,
+  author_id VARCHAR(160) NOT NULL,
+  id VARCHAR(36) NOT NULL,
+  body TEXT NOT NULL,
+  sent_at TIMESTAMP(6) NOT NULL,
+  PRIMARY KEY (user_id, author_id, id),
+  INDEX idx_editorial_message_thread (user_id, author_id, sent_at, id),
+  CONSTRAINT fk_editorial_message_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_editorial_message_author FOREIGN KEY (author_id) REFERENCES community_editorial_authors(id) ON DELETE CASCADE
+);

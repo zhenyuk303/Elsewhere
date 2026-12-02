@@ -174,7 +174,7 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           <header className="planner-panel-header">
             <h2 id="planner-map-title">Travel Map</h2>
           </header>
-          <PlannerMapPreview />
+          <PlannerMapPreview plan={currentPlan} />
         </section>
       </div>
     </div>

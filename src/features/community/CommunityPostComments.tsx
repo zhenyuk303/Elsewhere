@@ -8,6 +8,7 @@ function CommentCopy({ comment, authorId }: { comment: CommunityComment; authorI
     <div className="community-comment-byline">
       <strong>{comment.author}</strong>
       {comment.ownerId === authorId && <span>Author</span>}
+      {comment.privateLegacy && <span>Only you</span>}
       <time dateTime={comment.createdAt}>{commentDate.format(new Date(comment.createdAt))}</time>
     </div>
     <p>{comment.body}</p>

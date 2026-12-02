@@ -1,16 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { TravelPlan } from '../planner/plannerPlan'
+import type { CommunityAssistantSearch } from '../community/CommunityAssistantResults'
 import { travelRequest } from '../travel/travelApi'
 import './assistant-conversation.css'
 
 type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan }
-type AssistantReply = { answer: string; plan?: TravelPlan }
+type AssistantReply = { answer: string; plan?: TravelPlan; search?: CommunityAssistantSearch }
 
 export function useAssistantConversation(scope: 'planner' | 'community') {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<AssistantMessage[]>([])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [result, setResult] = useState<AssistantReply>()
   const active = useRef<AbortController | null>(null)
 
   useEffect(() => () => active.current?.abort(), [])
@@ -25,11 +27,13 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
     setMessages(current => [...current, userMessage])
     setDraft('')
     setError('')
+    setResult(undefined)
     setPending(true)
     try {
       const reply = await travelRequest<AssistantReply>('/assistant/chat', 'POST', { scope, currentPlan, messages: history }, request.signal)
       if (request.signal.aborted) return
       setMessages(current => [...current, { role: 'assistant', content: reply.answer, plan: reply.plan }])
+      setResult(reply)
       return reply
     } catch (failure) {
       if (!request.signal.aborted) {
@@ -52,9 +56,10 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
     setDraft('')
     setPending(false)
     setError('')
+    setResult(undefined)
   }
 
-  return { draft, setDraft, messages, send, reset, pending, error }
+  return { draft, setDraft, messages, send, reset, pending, error, result }
 }
 
 export function AssistantConversation({ conversation, inputPlaceholder, renderPlan, children }: {

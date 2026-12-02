@@ -1,0 +1,153 @@
+package com.elsewhere;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Component
+@DependsOnDatabaseInitialization
+class EditorialCatalog {
+    private record Seed(String id, String title, String body, String city, String province, String author, String wiki) {}
+    private record SeedPhoto(String file, String alt) {}
+    record Entry(String id, String title, String body, String city, String province, String author, String wiki,
+                 List<TravelCommunity.Photo> photos) {}
+
+    private static final TypeReference<List<TravelCommunity.Photo>> PHOTO_LIST = new TypeReference<>() {};
+    private static final String SELECT = """
+            SELECT p.*, a.name, a.avatar,
+                (SELECT COUNT(*) FROM community_editorial_likes l WHERE l.post_id=p.id) AS likes,
+                EXISTS(SELECT 1 FROM community_editorial_likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked
+            FROM community_editorial_posts p JOIN community_editorial_authors a ON p.author_id=a.id
+            """;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+
+    EditorialCatalog(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate transaction) throws IOException {
+        this.jdbc = jdbc;
+        this.json = json;
+        var batches = new ArrayList<List<Seed>>();
+        for (String region : List.of("north-east", "world", "south-west", "south-east"))
+            batches.add(readSeed("editorial-" + region, new TypeReference<>() {}));
+        var ordered = new ArrayList<Seed>();
+        int largestBatch = batches.stream().mapToInt(List::size).max().orElse(0);
+        for (int index = 0; index < largestBatch; index++) {
+            for (var batch : batches) if (index < batch.size()) ordered.add(batch.get(index));
+        }
+        Map<String, List<SeedPhoto>> photos = readSeed("editorial-photos", new TypeReference<>() {});
+        Map<String, String> avatars = readSeed("community-avatars", new TypeReference<>() {});
+        transaction.executeWithoutResult(status -> seed(ordered, photos, avatars));
+    }
+
+    private <T> T readSeed(String name, TypeReference<T> type) throws IOException {
+        try (var resource = new ClassPathResource("community/" + name + ".json").getInputStream()) {
+            return json.readerFor(type).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(resource);
+        }
+    }
+
+    private void seed(List<Seed> ordered, Map<String, List<SeedPhoto>> manifest, Map<String, String> avatars) {
+        var posts = new HashSet<>(jdbc.queryForList("SELECT id FROM community_editorial_posts", String.class));
+        var authors = new HashSet<>(jdbc.queryForList("SELECT id FROM community_editorial_authors", String.class));
+        for (int index = 0; index < ordered.size(); index++) {
+            var row = ordered.get(index);
+            if (posts.contains(row.id)) continue;
+            String author = "sample:" + CommunitySearchTerms.normalize(row.author.strip());
+            if (authors.add(author)) {
+                String file = avatars.get(author);
+                insertMissing("INSERT INTO community_editorial_authors(id,name,avatar) VALUES (?,?,?)",
+                        author, row.author, file == null ? null : "/images/avatars/" + file);
+            }
+            var photos = manifest.getOrDefault(row.id, List.of()).stream()
+                    .map(photo -> new TravelCommunity.Photo("/images/community/" + photo.file, photo.alt)).toList();
+            String search = CommunitySearchTerms.normalize(String.join(" ", row.title, row.body, row.city, row.province, row.wiki, row.author));
+            insertMissing("""
+                    INSERT INTO community_editorial_posts(id,author_id,feed_order,title,body,city,province,subject,photos,search_text)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)
+                    """, row.id, author, index + 1, row.title, row.body, row.city, row.province, row.wiki, encode(photos), search);
+        }
+    }
+
+    private void insertMissing(String sql, Object... args) {
+        try { jdbc.update(sql, args); }
+        catch (DuplicateKeyException ignored) { /* Another application instance seeded the same ID. */ }
+    }
+
+    List<Entry> entries() {
+        return jdbc.query("""
+                SELECT p.id,p.title,p.body,p.city,p.province,a.name,p.subject,p.photos
+                FROM community_editorial_posts p JOIN community_editorial_authors a ON a.id=p.author_id
+                ORDER BY p.feed_order,p.id
+                """, (rs, index) -> new Entry(rs.getString("id"), rs.getString("title"), rs.getString("body"),
+                rs.getString("city"), rs.getString("province"), rs.getString("name"), rs.getString("subject"),
+                photos(rs.getString("photos"))));
+    }
+
+    List<TravelCommunity.Post> feed(long viewer, String section, String query, String cursor, int limit) {
+        var sql = new StringBuilder(SELECT).append(" WHERE 1=1");
+        var args = new ArrayList<Object>();
+        args.add(viewer);
+        if (section.equals("likes")) {
+            sql.append(" AND EXISTS(SELECT 1 FROM community_editorial_likes l WHERE l.post_id=p.id AND l.user_id=?)");
+            args.add(viewer);
+        }
+        if (cursor != null) {
+            int order = jdbc.query("SELECT feed_order FROM community_editorial_posts WHERE id=?", (rs, row) -> rs.getInt(1), cursor)
+                    .stream().findFirst().orElseThrow(TravelCommunity::missing);
+            sql.append(" AND (p.feed_order>? OR (p.feed_order=? AND p.id>?))");
+            args.add(order);
+            args.add(order);
+            args.add(cursor);
+        }
+        if (!query.isBlank()) {
+            for (String term : CommunitySearchTerms.normalize(query).strip().split("\\s+")) {
+                sql.append(" AND p.search_text LIKE ? ESCAPE '!'");
+                args.add(TravelCommunity.searchPattern(term));
+            }
+        }
+        sql.append(" ORDER BY p.feed_order,p.id LIMIT ?");
+        args.add(limit);
+        return jdbc.query(sql.toString(), postMapper, args.toArray());
+    }
+
+    TravelCommunity.Post post(long viewer, String id) {
+        return jdbc.query(SELECT + " WHERE p.id=?", postMapper, viewer, id)
+                .stream().findFirst().orElseThrow(TravelCommunity::missing);
+    }
+
+    List<TravelCommunity.Post> authorPosts(long viewer, String id) {
+        return jdbc.query(SELECT + " WHERE p.author_id=? ORDER BY p.feed_order,p.id", postMapper, viewer, id);
+    }
+
+    boolean hasPost(String id) {
+        return !jdbc.queryForList("SELECT id FROM community_editorial_posts WHERE id=?", String.class, id).isEmpty();
+    }
+
+    private final RowMapper<TravelCommunity.Post> postMapper = (row, index) -> {
+        var content = new TravelCommunity.Content(row.getString("title"), row.getString("body"), row.getString("city"),
+                row.getString("province"), photos(row.getString("photos")), null);
+        return new TravelCommunity.Post(row.getString("id"), null, row.getString("name"), null, row.getInt("likes"),
+                row.getBoolean("liked"), content, new TravelCommunity.Editorial(row.getString("subject"), row.getString("avatar")));
+    };
+
+    private String encode(List<TravelCommunity.Photo> photos) {
+        try { return json.writeValueAsString(photos); }
+        catch (JsonProcessingException ex) { throw new IllegalStateException("Could not encode editorial images", ex); }
+    }
+
+    private List<TravelCommunity.Photo> photos(String value) {
+        try { return json.readValue(value, PHOTO_LIST); }
+        catch (JsonProcessingException ex) { throw new IllegalStateException("Could not read editorial images", ex); }
+    }
+}

@@ -15,11 +15,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/assistant")
 class AssistantController {
     private final AuthService auth;
-    private final DeepSeekAssistant assistant;
+    private final PlannerAssistant planner;
+    private final CommunitySearchAssistant search;
 
-    AssistantController(AuthService auth, DeepSeekAssistant assistant) {
+    AssistantController(AuthService auth, PlannerAssistant planner, CommunitySearchAssistant search) {
         this.auth = auth;
-        this.assistant = assistant;
+        this.planner = planner;
+        this.search = search;
     }
 
     public record Message(@NotBlank @Pattern(regexp = "user|assistant") String role,
@@ -28,7 +30,10 @@ class AssistantController {
                        @Valid AssistantTravelPlan currentPlan,
                        @NotNull @Size(min = 1, max = 7) List<@NotNull @Valid Message> messages) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Reply(@NotBlank @Size(max = 2000) String answer, @Valid AssistantTravelPlan plan) {}
+    public record Reply(@NotBlank @Size(max = 2000) String answer, @Valid AssistantTravelPlan plan,
+                        CommunitySearchAssistant.SearchResult search) {
+        public Reply(String answer, AssistantTravelPlan plan) { this(answer, plan, null); }
+    }
 
     @PostMapping("/chat")
     Reply chat(@CookieValue(name = AuthController.COOKIE, required = false) String token, @Valid @RequestBody Chat chat) {
@@ -41,6 +46,6 @@ class AssistantController {
         if (chat.messages.size() % 2 == 0 || (chat.currentPlan != null && !chat.scope.equals("planner"))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Send a new user message to continue.");
         }
-        return assistant.answer(chat.scope, chat.currentPlan, chat.messages);
+        return chat.scope.equals("planner") ? planner.answer(chat.currentPlan, chat.messages) : search.answer(chat.messages);
     }
 }

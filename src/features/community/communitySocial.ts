@@ -1,6 +1,6 @@
 import type { CommunityPost } from './communityData'
 
-export type CommunityContact = { id: string; name: string; initials: string }
+export type CommunityContact = { id: string; name: string; initials: string; avatar?: string | null }
 
 export type CommunityComment = {
   id: string
@@ -9,6 +9,7 @@ export type CommunityComment = {
   body: string
   createdAt: string
   replyTo?: string
+  privateLegacy?: boolean
 }
 
 export type CommunitySocial = {
@@ -47,7 +48,7 @@ export function communityAuthor(post: CommunityPost): CommunityContact {
   const id = post.ownerId === null ? `sample:${normalized}` : `account:${post.ownerId}`
   const initials = name.split(/\s+/u).filter(Boolean).slice(0, 2)
     .map(part => Array.from(part)[0]).join('').toUpperCase()
-  return { id, name: name || 'Community member', initials: initials || 'CM' }
+  return { id, name: name || 'Community member', initials: initials || 'CM', avatar: post.editorial?.avatar }
 }
 
 function readSocial(ownerId: number): CommunitySocial {

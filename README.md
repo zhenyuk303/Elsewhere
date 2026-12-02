@@ -189,7 +189,11 @@ After logging in, choose **Footprints** in the primary navigation. Every account
 
 ## 攻略与社区
 
-登录后可保存攻略草稿、发布攻略、撰写社区帖子，或把本人已发布的攻略和已有足迹分享到社区。攻略工作区按账号隔离，社区只展示已发布的内容。帖子中的分享内容为发布时的副本，原始足迹和上传图片仍由所属账号访问。网站使用预置编辑推荐填充社区示例。示例的互动继续存于当前浏览器。
+登录后可保存攻略草稿、发布攻略、撰写社区帖子，或把本人已发布的攻略和已有足迹分享到社区。攻略工作区按账号隔离，社区首页展示会员已发布内容与精选帖。帖子中的分享内容为发布时的副本，原始足迹和上传图片仍由所属账号访问。
+
+Spring Boot 启动时为 MySQL 补建精选帖相关表，从 `backend/src/main/resources/community/` 只导入缺失的精选帖和作者。重复启动保留原有数据。首页、关键词搜索、AI 搜索、详情及作者页都读取 MySQL。精选帖保存正文、地点、作者、排序、图片地址、替代文字和头像地址，公开图片文件继续由 `public/images/` 提供。
+
+精选帖的点赞、评论、关注和私人笔记均按账号存储。首次在原浏览器打开社区时会迁移该账号的精选帖互动。原本仅保存在浏览器里的评论仅本人可见，精选作者页上的笔记也是私人记录。共享 SQL 仅包含表定义和原有公开足迹初始数据。
 
 | 操作 | 接口 |
 | --- | --- |
@@ -198,6 +202,8 @@ After logging in, choose **Footprints** in the primary navigation. Every account
 | 保存本人帖子草稿，发布帖子 | `GET /api/community/drafts`、`PUT /api/community/drafts/{id}`、`PUT /api/community/posts/{id}` |
 | 读帖、点赞或取消、读取及提交评论 | `/api/community/posts/{id}` 及其 `/like`、`/comments` 子路径 |
 | 读取、设置和取消关注 | `GET /api/community/following`、`PUT` 或 `DELETE /api/community/following/{id}` |
+| 读取精选作者的帖子 | `GET /api/community/editorial/authors/{id}/posts` |
+| 迁移本人旧互动，保存精选作者的私人笔记 | `POST /api/community/editorial/browser-import`、`GET /api/community/editorial/messages`、`POST /api/community/editorial/messages/{id}` |
 | 确认图片分帧上传并读取本人图片 | `POST`、`GET /api/travel-media/{id}`。已分享图片通过对应帖子读取 |
 
 演示时让两个账号连接同一套后端和 MySQL。A 在 Guides 保存并发布攻略，再从 Community 的分享菜单发布。B 刷新社区后搜索该攻略并评论，A 重新打开帖子即可读到评论。也可以由 A 分享一条带私有照片的足迹，B 能看到帖内照片，A 的原始足迹仍由 A 的账号访问。跨设备挑选并上传图片时，通过 HTTPS 打开前端。
@@ -218,11 +224,18 @@ Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs
 
 | 变量 | 用途 |
 | --- | --- |
-| `DEEPSEEK_ELSE_API_KEY` | 后端调用 DeepSeek，支持 Guides 的旅行问答和 Community 的搜索建议 |
+| `DEEPSEEK_ELSE_API_KEY` | 当前实验模型的后端凭据。Guides 和 Community 共享模型接口 |
+| `ELSEWHERE_DEEPSEEK_MODEL` | 可选，默认为 `deepseek-flash` |
+| `ELSEWHERE_WEB_SEARCH_API_KEY` | 可选，Tavily 搜索凭据。也可使用 `TAVILY_API_KEY` |
 | `AMAP_JS_KEY` | 高德 Web 端（JS API）Key，供 Guides 的 AI Travel Planner 地图加载 SDK |
 | `AMAP_SECURITY_JS_CODE` | 与该 Key 对应的安全密钥，由后端地图代理读取 |
+| `AMAP_WEB_KEY` | 高德 Web 服务 Key，用于识别行程地点和查询实际道路线路，由 Spring Boot 读取 |
 
-AI 会把用户提交的问题及最近几轮对话发送到 DeepSeek。Guides 初次打开时没有行程，提出包含目的地与天数的规划需求后生成行程卡片，可继续修改或保存为攻略草稿。已有行程会作为后续提问的上下文一起发送。Community AI 提供搜索建议，社区帖子可通过现有搜索框查询。Guides 的地图默认显示北京，支持拖动、缩放和回到默认位置。高德白名单须包含实际访问前端的主机名。
+Guides 初次打开时没有行程，提出包含目的地与天数的规划需求后生成行程卡片，可继续修改或保存为攻略草稿。路线图按每日停靠顺序显示景点标记和高德实际道路线路，可切换查看单日或全部日期。中国大陆覆盖范围内，直线距离不超过 3 公里的路段尝试步行路线，更远的路段使用驾车路线。未确认地点或路段时页面会提示。高德 JS Key 白名单须包含实际访问前端的主机名。
+
+Community 的 Search AI 查询 MySQL 已发布帖子及首页共用的编辑精选目录。需要公开最新信息时，使用 Tavily 搜索并单独列出网页来源。问题和检索到的公开片段会发给模型，联网检索问题会发给 Tavily。模型不可用时，已检索的原帖和网页仍可打开。缺少 Tavily 凭据时，站内检索可用，联网区会提示未配置。
+
+替换成自有模型时，实现 Spring 的 `ChatModelProvider` 并将其作为首选 Bean，或替换当前的 `DeepSeekModel` Bean。Community 检索、来源展示和 Guides 行程结构验证都在模型适配器之外。
 
 Vite 已将 `/_AMapService` 转发到 Spring Boot。部署静态前端时，在同一站点将 `/api/` 和 `/_AMapService/` 转发到 Spring Boot，保留原请求路径。
 

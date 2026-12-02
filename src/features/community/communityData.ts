@@ -30,9 +30,9 @@ export type CommunityPost = CommunityDraftFields & {
   id: string
   ownerId: number | null
   author: string
-  publishedAt: string
+  publishedAt: string | null
   likeCount: number
-  editorial?: { subject: string }
+  editorial?: { subject: string; avatar?: string | null }
 }
 
 export type CommunityLibrary = {
@@ -161,7 +161,7 @@ export const communityRepository: CommunityRepository = {
       if ('post' in entry) posts.push(entry.post)
       else drafts.push(entry.draft)
     }
-    posts.sort((first, second) => second.publishedAt.localeCompare(first.publishedAt))
+    posts.sort((first, second) => (second.publishedAt ?? '').localeCompare(first.publishedAt ?? ''))
     drafts.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
 
     const library = {

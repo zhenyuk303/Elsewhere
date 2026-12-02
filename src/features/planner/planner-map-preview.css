@@ -12,54 +12,13 @@
 .planner-map-stage {
   position: absolute;
   inset: 0;
+  z-index: 0;
   visibility: hidden;
 }
 
 .planner-map-preview--ready .planner-map-stage { visibility: visible; }
 
-.planner-map-routes,
-.planner-map-markers {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.planner-map-day--one { --planner-map-day-color: var(--planner-day-one, #4e65a1); }
-.planner-map-day--two { --planner-map-day-color: var(--planner-day-two, #427c88); }
-.planner-map-day--three { --planner-map-day-color: var(--planner-day-three, #5a7c60); }
-
-.planner-map-routes path {
-  fill: none;
-  stroke: var(--planner-map-day-color);
-  stroke-width: 2px;
-  stroke-dasharray: 3px 4px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.planner-map-pin {
-  position: absolute;
-  display: grid;
-  width: 25px;
-  height: 25px;
-  transform: translate(-50%, -50%);
-  place-items: center;
-  border: 2px solid var(--planner-map-overlay);
-  border-radius: 50%;
-  background: var(--planner-map-day-color);
-  box-shadow: 0 2px 5px rgb(39 50 62 / 28%);
-  color: #fff;
-  font-size: .73rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .planner-map-categories {
-  position: absolute;
-  inset: 10px 10px auto;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -94,50 +53,92 @@
   height: 13px;
 }
 
-.planner-map-key {
+.planner-map-top {
   position: absolute;
-  bottom: 11px;
-  left: 11px;
+  inset: 10px 10px auto;
+  z-index: 150;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.planner-route-tools {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  pointer-events: auto;
+  font-size: .72rem;
+}
+
+.planner-route-days { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.planner-route-days button,
+.planner-route-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid var(--planner-line);
+  border-radius: 6px;
+  background: var(--planner-map-overlay);
+  box-shadow: var(--planner-map-shadow);
+  color: var(--elsewhere-indigo);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.planner-route-days button[aria-pressed='true'] { border-color: var(--elsewhere-indigo); background: #e9eefc; }
+.planner-route-days button:disabled { opacity: .65; cursor: default; }
+.planner-route-days button span { width: 8px; height: 8px; border-radius: 50%; }
+.planner-route-tools p { margin: 0; padding: 5px 8px; border-radius: 6px; background: var(--planner-map-overlay); }
+
+.planner-route-pin {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 5px rgb(34 41 68 / 30%);
+  color: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+  font: 700 .72rem/1.2 system-ui, sans-serif;
+}
+
+.planner-route-stop {
+  position: absolute;
+  inset: auto 57px 35px 11px;
+  z-index: 150;
   display: grid;
   gap: 4px;
-  max-width: calc(100% - 65px);
-  padding: 7px 9px;
+  padding: 8px 30px 8px 10px;
   border: 1px solid var(--planner-line);
   border-radius: 7px;
   background: var(--planner-map-overlay);
   box-shadow: var(--planner-map-shadow);
-  color: var(--planner-muted);
-  font-size: .67rem;
-  line-height: 1.25;
+  font-size: .8rem;
 }
 
-.planner-map-key ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 9px;
-  margin: 0;
+.planner-route-stop span,
+.planner-route-stop small { color: var(--planner-muted); }
+
+.planner-route-stop button {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  color: var(--elsewhere-indigo);
-  font-weight: 650;
-  list-style: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
 }
-
-.planner-map-key li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.planner-map-key li::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--planner-map-day-color);
-  content: '';
-}
-
-.planner-map-categories { z-index: 150; }
 
 .planner-map-controls {
   position: absolute;

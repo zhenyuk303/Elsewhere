@@ -12,12 +12,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.elsewhere.ApiTestRequests.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,6 +34,91 @@ class TravelContentFlowTest {
     @Autowired MockMvc mvc;
     @Autowired AuthService auth;
     @Autowired ObjectMapper json;
+    @MockitoBean ChatModelProvider model;
+
+    @Test
+    void servesEditorialFeedPagesAndPersistsAccountActivityWithLegacyPrivacy() throws Exception {
+        String first = "ne-summer-palace";
+        String contact = "sample:阿榆";
+        String legacy = UUID.randomUUID().toString();
+        Cookie reader = account("editorial_reader");
+        Cookie outsider = account("editorial_outsider");
+        mvc.perform(get("/api/community/posts/{id}", first)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/community/posts").param("limit", "1").cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.posts[0].id").value(first))
+                .andExpect(jsonPath("$.nextCursor").value(first));
+        mvc.perform(get("/api/community/posts").param("limit", "1").param("after", first).cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.posts[0].id").value("wr-rio"));
+        mvc.perform(get("/api/community/posts").param("q", "天坛").cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.posts[0].id").value("ne-temple-heaven"));
+        mvc.perform(get("/api/community/editorial/authors/{id}/posts", contact).cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(first));
+        mvc.perform(get("/api/community/posts/{id}", first).cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").isEmpty())
+                .andExpect(jsonPath("$.photos[0].alt").isNotEmpty()).andExpect(jsonPath("$.editorial.avatar").isNotEmpty());
+
+        var savedLocally = Map.of("ownerId", auth.requireUser(reader.getValue()).id(), "likedIds", List.of(first), "followedIds", List.of(contact),
+                "comments", List.of(Map.of("id", legacy, "postId", first, "body", "Previously private browser comment",
+                        "createdAt", "2026-12-01T10:00:00Z")),
+                "messages", List.of(Map.of("id", UUID.randomUUID().toString(), "contactId", contact, "text", "Old note",
+                        "sentAt", 1_790_000_000_000L)));
+        mvc.perform(write(post("/api/community/editorial/browser-import"), outsider, savedLocally)).andExpect(status().isBadRequest());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(write(post("/api/community/editorial/browser-import"), reader, savedLocally)).andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/api/community/posts").param("section", "likes").cookie(reader))
+                .andExpect(jsonPath("$.posts.length()").value(1)).andExpect(jsonPath("$.posts[0].likeCount").value(1));
+        mvc.perform(get("/api/community/following").cookie(reader)).andExpect(jsonPath("$[0].name").value("阿榆"));
+        mvc.perform(get("/api/community/posts/{id}/comments", first).cookie(reader))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].privateLegacy").value(true));
+        mvc.perform(get("/api/community/posts/{id}/comments", first).cookie(outsider)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(write(post("/api/community/posts/{id}/comments", first), reader,
+                Map.of("id", UUID.randomUUID(), "body", "New shared comment"))).andExpect(status().isOk());
+        mvc.perform(get("/api/community/posts/{id}/comments", first).cookie(outsider))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].body").value("New shared comment"));
+        mvc.perform(write(post("/api/community/editorial/messages/{id}", contact), reader, Map.of("id", UUID.randomUUID(), "text", "New note")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/community/editorial/messages").cookie(reader))
+                .andExpect(jsonPath("$['" + contact + "'].length()").value(2));
+        mvc.perform(get("/api/community/editorial/messages").cookie(outsider)).andExpect(content().json("{}"));
+        mvc.perform(delete("/api/community/posts/{id}/like", first).cookie(reader)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/community/following/{id}", contact).cookie(reader)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/community/posts").param("section", "likes").cookie(reader)).andExpect(jsonPath("$.posts.length()").value(0));
+        mvc.perform(get("/api/community/following").cookie(reader)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void searchesExistingEditorialPostsAndPublishedPostsButNeverDrafts() throws Exception {
+        when(model.complete(any())).thenReturn(new ChatModelProvider.Result("See the evidence [P1].", false));
+        Cookie author = account("search_writer");
+        Cookie reader = account("search_reader");
+        String published = UUID.randomUUID().toString();
+        String draft = UUID.randomUUID().toString();
+        mvc.perform(write(put("/api/community/posts/{id}", published), author, postFields("翡翠码头散步", null)))
+                .andExpect(status().isOk());
+        mvc.perform(write(put("/api/community/drafts/{id}", draft), author, postFields("翡翠码头保密草稿", null)))
+                .andExpect(status().isOk());
+
+        mvc.perform(search(reader, "Elsewhere 里有没有其他用户发布北京天坛的帖子？"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.search.posts[0].id").value("ne-temple-heaven"))
+                .andExpect(jsonPath("$.search.posts[0].source").value("editorial"));
+        mvc.perform(search(reader, "我想去北京旅行，其他用户有哪些经验值得参考？"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.search.communityStatus").value("found"));
+        mvc.perform(search(reader, "现在 Community 有什么 Post？"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.search.posts[0].id").value(published));
+        mvc.perform(search(reader, "有没有关于翡翠码头的帖子？"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.search.posts.length()").value(1))
+                .andExpect(jsonPath("$.search.posts[0].id").value(published))
+                .andExpect(jsonPath("$.search.posts[0].source").value("published"));
+        mvc.perform(get("/api/community/posts/{id}", published).cookie(reader)).andExpect(status().isOk());
+        mvc.perform(search(reader, "有没有关于火星红砂谷不存在地点的帖子？"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.search.communityStatus").value("empty"));
+    }
+
+    private MockHttpServletRequestBuilder search(Cookie reader, String question) throws Exception {
+        return write(post("/api/assistant/chat"), reader, Map.of("scope", "community",
+                "messages", List.of(Map.of("role", "user", "content", question))));
+    }
 
     @Test
     void publishesAnOwnedGuideAcrossAccountsWithSearchCommentsLikesAndRetrySafety() throws Exception {
@@ -140,7 +228,9 @@ class TravelContentFlowTest {
         String cursor = page.path("nextCursor").asText();
         assertThat(cursor).isEqualTo(second);
         mvc.perform(get("/api/community/posts").param("limit", "1").param("after", cursor).cookie(reader))
-                .andExpect(jsonPath("$.posts[0].id").value(first));
+                .andExpect(jsonPath("$.posts[0].id").value(first)).andExpect(jsonPath("$.nextCursor").value(first));
+        mvc.perform(get("/api/community/posts").param("limit", "1").param("after", first).cookie(reader))
+                .andExpect(jsonPath("$.posts[0].id").value("ne-summer-palace"));
     }
 
     private Cookie account(String name) { return new Cookie(AuthController.COOKIE, auth.register(name, "Aa1!" + UUID.randomUUID(), null).token()); }

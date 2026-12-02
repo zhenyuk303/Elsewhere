@@ -1,12 +1,13 @@
 import { guideProvinces, type GuideDay, type GuideDraft, type GuideStop } from '../guides/guidesData'
 
-type PlanStop = Pick<GuideStop, 'place' | 'start' | 'end' | 'notes'>
+type PlanStop = Pick<GuideStop, 'place' | 'start' | 'end' | 'notes'> & { mapPlace?: string | null }
 
 export type TravelPlan = {
   title: string
   destination: string
   province?: string
   city: string
+  mapCity?: string | null
   snapshot: string
   experiences: string[]
   localFlavors: string
@@ -16,7 +17,9 @@ export type TravelPlan = {
 export function toGuideDays(plan: TravelPlan): GuideDay[] {
   return plan.days.map(({ stops }, day) => ({
     id: `day-${day + 1}`,
-    stops: stops.map((stop, index) => ({ ...stop, id: `stop-${index + 1}`, tips: '', photos: [] })),
+    stops: stops.map(({ place, start, end, notes }, index) => ({
+      place, start, end, notes, id: `stop-${index + 1}`, tips: '', photos: [],
+    })),
   }))
 }
 
