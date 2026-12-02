@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { PlannerMapPreview } from './PlannerMapPreview'
 import { loadAmap } from './amap'
+import type { ItineraryMap } from './plannerMapRoutes'
 import type { TravelPlan } from './plannerPlan'
 
 vi.mock('./amap', () => ({ loadAmap: vi.fn() }))
@@ -58,15 +59,16 @@ it('draws provider road geometry with day labels, and removes the old overlays w
   }
   const first = { lng: 116.40, lat: 39.90 }
   const last = { lng: 116.39, lat: 39.92 }
-  const request = vi.fn(async (path: string, _init?: RequestInit) => path === '/api/amap/config'
-    ? Response.json({ key: 'test-public-key' })
-    : Response.json({ status: 'ready', days: [{ number: 1,
+  const savedMap: ItineraryMap = { status: 'ready', days: [{ number: 1,
       stops: [
         { label: 'Tiananmen Square', name: '天安门广场', order: 1, position: first },
         { label: 'Forbidden City', name: '故宫博物院', order: 2, position: last },
       ],
       legs: [{ from: 1, to: 2, mode: 'walking', path: [first, { lng: 116.41, lat: 39.911 }, last] }],
-    }] }))
+  }] }
+  const request = vi.fn(async (path: string, _init?: RequestInit) => path === '/api/amap/config'
+    ? Response.json({ key: 'test-public-key' })
+    : Response.json(savedMap))
   vi.stubGlobal('fetch', request)
   let complete = () => {}
   const draw = vi.fn()
@@ -101,6 +103,10 @@ it('draws provider road geometry with day labels, and removes the old overlays w
   expect(JSON.parse(String(routeRequest?.body))).toMatchObject({
     city: '北京市', days: [{ stops: [{ query: '天安门广场' }, { query: '故宫博物院' }] }],
   })
+  const calls = draw.mock.calls.length
+  rerender(<PlannerMapPreview plan={plan} savedRoutes={{ result: savedMap, pending: false, busy: false, retry: vi.fn() }} />)
+  await waitFor(() => expect(draw.mock.calls.length).toBeGreaterThan(calls))
+  expect(request.mock.calls.filter(([url]) => url === '/api/amap/itinerary')).toHaveLength(1)
   rerender(<PlannerMapPreview />)
   expect(screen.queryByRole('button', { name: 'Day 1' })).not.toBeInTheDocument()
   expect(overlayRemove).toHaveBeenCalled()

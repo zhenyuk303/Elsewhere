@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AiTravelPlanner } from './AiTravelPlanner'
 
 it('staggers only the three planner cards on entry', () => {
@@ -41,15 +41,32 @@ const twoDayPlan = {
   ],
 }
 
+const plannerPath = '/api/assistant/planner-workspace'
+const empty = { messages: [], plan: null, canUndo: false, routes: null, phase: null, prompt: null, error: null, routeError: null }
+
 function mockReplies(...replies: Array<{ answer: string; plan?: typeof twoDayPlan }>) {
-  const request = vi.fn(async (url: string, _options?: RequestInit) => url === '/api/assistant/chat'
-    ? Response.json(replies.shift())
-    : new Response(null, { status: 503 }))
+  const plans: Array<typeof twoDayPlan> = []
+  const messages: Array<{ role: string; content: string; plan?: typeof twoDayPlan }> = []
+  const request = vi.fn(async (url: string, options?: RequestInit) => {
+    if (!url.startsWith(plannerPath)) return new Response(null, { status: 503 })
+    if (url.endsWith('/messages')) {
+      const { content } = JSON.parse(String(options?.body))
+      const reply = replies.shift()!
+      messages.push({ role: 'user', content }, { role: 'assistant', content: reply.answer, plan: reply.plan })
+      if (reply.plan) plans.push(reply.plan)
+    } else if (url.endsWith('/undo')) plans.pop()
+    else if (url.endsWith('/new')) {
+      plans.length = 0
+      messages.length = 0
+    }
+    return Response.json({ ...empty, messages, plan: plans.at(-1) ?? null, canUndo: plans.length > 1 })
+  })
   vi.stubGlobal('fetch', request)
   return request
 }
 
-function send(text: string) {
+async function send(text: string) {
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message' })).toBeEnabled())
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 }
@@ -65,9 +82,9 @@ it('opens empty and keeps the plan empty for ordinary questions', async () => {
   expect(screen.queryByRole('heading', { name: 'Itinerary' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Edit with AI' })).toBeDisabled()
-  expect(request).not.toHaveBeenCalledWith('/api/assistant/chat', expect.anything())
+  expect(request).not.toHaveBeenCalledWith(`${plannerPath}/messages`, expect.anything())
 
-  send('Where is Hangzhou?')
+  await send('Where is Hangzhou?')
   expect(await screen.findByText('Hangzhou is in Zhejiang.')).toBeVisible()
   expect(screen.queryByRole('heading', { name: 'Itinerary' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
@@ -77,7 +94,7 @@ it('renders the generated overview and saves every displayed stop in the guide d
   mockReplies({ answer: 'Your two-day plan is ready.', plan: twoDayPlan })
   const onSaveToGuides = vi.fn()
   render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={onSaveToGuides} />)
-  send('Plan two days in Hangzhou.')
+  await send('Plan two days in Hangzhou.')
   expect(await screen.findByRole('heading', { name: twoDayPlan.title })).toBeVisible()
   expect(screen.getByRole('article', { name: 'Trip overview' })).toHaveTextContent(twoDayPlan.snapshot)
 
@@ -107,23 +124,51 @@ it('uses the current plan for revisions and supports undo and reset', async () =
   const revised = { ...twoDayPlan, title: 'A slower Hangzhou weekend' }
   const request = mockReplies({ answer: 'Here is your itinerary.', plan: twoDayPlan }, { answer: 'I revised your plan.', plan: revised })
   render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
-  send('Plan two days in Hangzhou.')
+  await send('Plan two days in Hangzhou.')
   await screen.findByRole('heading', { name: twoDayPlan.title })
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit with AI' }))
   expect(screen.getByText('Editing the current plan')).toBeVisible()
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus()
-  send('Leave more time for the tea fields.')
+  await send('Leave more time for the tea fields.')
   await screen.findByRole('heading', { name: revised.title })
-  const calls = request.mock.calls.filter(([url]) => url === '/api/assistant/chat')
-  expect(JSON.parse(calls[1][1]!.body as string).currentPlan).toEqual(twoDayPlan)
+  const calls = request.mock.calls.filter(([url]) => url === `${plannerPath}/messages`)
+  expect(JSON.parse(calls[1][1]!.body as string).content).toBe('Leave more time for the tea fields.')
 
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(screen.getByRole('heading', { name: twoDayPlan.title })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: twoDayPlan.title })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'New Plan' }))
-  expect(screen.getByRole('log')).toBeEmptyDOMElement()
+  await waitFor(() => expect(screen.getByRole('log')).toBeEmptyDOMElement())
   expect(screen.queryByRole('heading', { name: twoDayPlan.title })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save to Guides' })).toBeDisabled()
+})
+
+it('reopens a running task and restores the generated plan and conversation on a later visit', async () => {
+  const prompt = 'Plan two days in Hangzhou'
+  const running = { ...empty, phase: 'CHAT', prompt }
+  let state: object = empty
+  const fetch = vi.fn(async (url: string) => {
+    if (url === `${plannerPath}/messages`) state = running
+    if (url.startsWith(plannerPath)) return Response.json(state)
+    return new Response(null, { status: 503 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const open = () => render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
+  const first = open()
+  await send(prompt)
+  await screen.findByText('Waiting for a reply…')
+  first.unmount()
+  const second = open()
+  expect(await screen.findByText('Waiting for a reply…')).toBeVisible()
+  expect(screen.getByRole('log')).toHaveTextContent(prompt)
+  second.unmount()
+
+  state = { ...empty, plan: twoDayPlan, messages: [{ role: 'user', content: prompt },
+    { role: 'assistant', content: 'Saved in the background.', plan: twoDayPlan }] }
+  open()
+  expect(await screen.findByRole('heading', { name: twoDayPlan.title })).toBeVisible()
+  expect(screen.getByRole('log')).toHaveTextContent('Saved in the background.')
+  expect(fetch.mock.calls.filter(([url]) => url === `${plannerPath}/messages`)).toHaveLength(1)
 })
 
 function setWidth(element: HTMLElement, width: number) {

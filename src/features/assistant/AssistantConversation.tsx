@@ -4,7 +4,7 @@ import type { CommunityAssistantSearch } from '../community/CommunityAssistantRe
 import { travelRequest } from '../travel/travelApi'
 import './assistant-conversation.css'
 
-type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan }
+export type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan | null }
 type AssistantReply = { answer: string; plan?: TravelPlan; search?: CommunityAssistantSearch }
 
 export function useAssistantConversation(scope: 'planner' | 'community') {
@@ -63,14 +63,17 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
 }
 
 export function AssistantConversation({ conversation, inputPlaceholder, renderPlan, children }: {
-  conversation: ReturnType<typeof useAssistantConversation>
+  conversation: Pick<ReturnType<typeof useAssistantConversation>, 'draft' | 'setDraft' | 'messages' | 'pending' | 'error'> & {
+    send: () => unknown
+    disabled?: boolean
+  }
   inputPlaceholder: string
   renderPlan?: (plan: TravelPlan) => ReactNode
   children?: ReactNode
 }) {
   const inputId = useId()
   const scroll = useRef<HTMLDivElement>(null)
-  const { draft, setDraft, messages, send, pending, error } = conversation
+  const { draft, setDraft, messages, send, pending, error, disabled } = conversation
 
   useEffect(() => {
     const panel = scroll.current
@@ -95,8 +98,8 @@ export function AssistantConversation({ conversation, inputPlaceholder, renderPl
       <form className="assistant-conversation__composer" onSubmit={event => { event.preventDefault(); void send() }}>
         <label className="assistant-conversation__label" htmlFor={inputId}>Message</label>
         <input id={inputId} value={draft} onChange={event => setDraft(event.currentTarget.value)}
-          placeholder={inputPlaceholder} autoComplete="off" maxLength={2000} readOnly={pending} />
-        <button type="submit" disabled={pending || !draft.trim()}>Send</button>
+          placeholder={inputPlaceholder} autoComplete="off" maxLength={2000} readOnly={pending} disabled={disabled} />
+        <button type="submit" disabled={disabled || pending || !draft.trim()}>Send</button>
       </form>
     </div>
   )

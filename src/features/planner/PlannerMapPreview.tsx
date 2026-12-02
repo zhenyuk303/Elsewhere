@@ -16,7 +16,10 @@ const mapCategories = [
   { name: 'Transit', icon: 'M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm-2 8h14M8 14h.01m8 0h.01M8 17l-2 4m10-4 2 4' },
 ]
 
-export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
+export function PlannerMapPreview({ plan, savedRoutes }: {
+  plan?: TravelPlan
+  savedRoutes?: { result?: ItineraryMap | null; error?: string | null; pending: boolean; busy: boolean; retry: () => unknown }
+}) {
   const container = useRef<HTMLDivElement>(null)
   const activeMap = useRef<AmapInstance | null>(null)
   const sdk = useRef<Amap | null>(null)
@@ -29,8 +32,11 @@ export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
   const [focusedDay, setFocusedDay] = useState<number>()
   const [selected, setSelected] = useState<{ day: number; stop: RouteStop }>()
   const current = lookup?.plan === plan ? lookup : undefined
-  const routes = current?.result
-  const plotting = !!plan && ready && !current
+  const routes = savedRoutes ? savedRoutes.result : current?.result
+  const lookupError = savedRoutes ? savedRoutes.error : current?.error
+  const plotting = !!plan && ready && (savedRoutes ? savedRoutes.pending : !current)
+  const localLookup = !savedRoutes
+  const mapInputs = plan ? JSON.stringify([plan.city, plan.mapCity, plan.days]) : ''
 
   useEffect(() => {
     const request = new AbortController()
@@ -81,8 +87,11 @@ export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
   useEffect(() => {
     setFocusedDay(undefined)
     setSelected(undefined)
+  }, [mapInputs])
+
+  useEffect(() => {
     setLookup(undefined)
-    if (!plan || !ready) return
+    if (!localLookup || !plan || !ready) return
     const request = new AbortController()
     loadItineraryMap(plan, request.signal).then(result => {
       if (!request.signal.aborted) setLookup({ plan, result })
@@ -92,7 +101,7 @@ export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
       })
     })
     return () => request.abort()
-  }, [plan, ready, routeAttempt])
+  }, [localLookup, plan, ready, routeAttempt])
 
   useEffect(() => {
     const map = activeMap.current
@@ -144,7 +153,7 @@ export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
     else map.setZoomAndCenter(startZoom, beijing)
   }
 
-  const routeStatus = current?.error || (routes?.status === 'not_configured' ? 'Route search is not configured.'
+  const routeStatus = lookupError || (routes?.status === 'not_configured' ? 'Route search is not configured.'
     : routes?.status === 'unsupported' ? 'Route coverage currently requires a mainland China city.'
     : routes?.status === 'unresolved' ? 'No itinerary stops could be located.'
     : routes?.status === 'partial' ? 'Some stops or road segments could not be verified.' : '')
@@ -177,10 +186,10 @@ export function PlannerMapPreview({ plan }: { plan?: TravelPlan }) {
               </div>
             )}
             {plotting && <p role="status">Locating stops and planning routes…</p>}
-            {routeStatus && <p role={current?.error ? 'alert' : 'status'}>{routeStatus}</p>}
-            {(current?.error || routes?.status === 'partial' || routes?.status === 'unresolved') && (
-              <button type="button" className="planner-route-retry"
-                onClick={() => setRouteAttempt(value => value + 1)}>Retry routes</button>
+            {routeStatus && <p role={lookupError ? 'alert' : 'status'}>{routeStatus}</p>}
+            {(lookupError || routes?.status === 'partial' || routes?.status === 'unresolved') && (
+              <button type="button" className="planner-route-retry" disabled={savedRoutes?.busy}
+                onClick={() => savedRoutes ? void savedRoutes.retry() : setRouteAttempt(value => value + 1)}>Retry routes</button>
             )}
           </div>
         )}

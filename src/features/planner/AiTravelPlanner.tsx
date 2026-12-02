@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AssistantConversation, useAssistantConversation } from '../assistant/AssistantConversation'
+import { AssistantConversation } from '../assistant/AssistantConversation'
 import { GuideItinerary } from '../guides/GuideItinerary'
 import type { GuideDraft } from '../guides/guidesData'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { PlannerMapPreview } from './PlannerMapPreview'
 import { createPlannerGuideDraft, toGuideDays, type TravelPlan } from './plannerPlan'
 import { usePlannerColumns } from './usePlannerColumns'
+import { usePlannerWorkspace } from './usePlannerWorkspace'
 import './ai-travel-planner.css'
 
 function SparkleIcon() {
@@ -66,9 +67,9 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   const map = useRef<HTMLElement>(null)
   const itineraryScroll = useRef<HTMLDivElement>(null)
   const [editingPlan, setEditingPlan] = useState(false)
-  const [plans, setPlans] = useState<TravelPlan[]>([])
-  const currentPlan = plans.at(-1)
-  const conversation = useAssistantConversation('planner')
+  const saved = usePlannerWorkspace()
+  const currentPlan = saved.plan ?? undefined
+  const conversation = saved.conversation
   const { dividerProps, style } = usePlannerColumns([assistant, plan, map])
 
   useEffect(() => {
@@ -77,28 +78,25 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
 
   useLayoutEffect(() => animateCardEntrance(workspace.current, '.planner-panel'), [])
 
+  const planContent = JSON.stringify(currentPlan)
+  useEffect(() => {
+    if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
+  }, [planContent])
+
   function setEditContext(active: boolean) {
     setEditingPlan(active)
     assistant.current?.querySelector('input')?.focus()
   }
 
-  async function sendMessage() {
+  function sendMessage() {
     if (!conversation.draft.trim()) return
     setEditingPlan(false)
-    const reply = await conversation.send(currentPlan)
-    if (reply?.plan) {
-      const generatedPlan = reply.plan
-      setPlans(previous => [...previous, generatedPlan])
-      if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
-    }
-    return reply
+    return conversation.send()
   }
 
   function newPlan() {
-    conversation.reset()
     setEditingPlan(false)
-    setPlans([])
-    if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
+    void saved.reset()
   }
 
   return (
@@ -110,9 +108,9 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           Back to Guides
         </button>
         <div className="planner-actions">
-          <button type="button" className="planner-button" onClick={newPlan}>New Plan</button>
+          <button type="button" className="planner-button" disabled={saved.loading || saved.writing} onClick={newPlan}>New Plan</button>
           <button type="button" className="planner-button planner-button--primary"
-            disabled={!currentPlan || conversation.pending}
+            disabled={!currentPlan || conversation.pending || saved.writing}
             onClick={() => currentPlan && onSaveToGuides(createPlannerGuideDraft(currentPlan))}>Save to Guides</button>
         </div>
       </header>
@@ -142,12 +140,12 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
             <h2 id="planner-plan-title">Travel Plan</h2>
             <div className="planner-actions">
               <button type="button" className="planner-button planner-button--small"
-                disabled={!currentPlan || conversation.pending} onClick={() => setEditContext(true)}>
+                disabled={!currentPlan || conversation.pending || saved.writing} onClick={() => setEditContext(true)}>
                 <SparkleIcon />Edit with AI
               </button>
               <button type="button" className="planner-button planner-button--small"
-                disabled={plans.length < 2 || conversation.pending}
-                onClick={() => setPlans(previous => previous.slice(0, -1))}>Undo</button>
+                disabled={!saved.canUndo || conversation.pending || saved.writing}
+                onClick={() => void saved.undo()}>Undo</button>
             </div>
           </header>
           {currentPlan ? (
@@ -162,7 +160,8 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
             </div>
           ) : (
             <p className="planner-empty-plan">
-              {conversation.pending ? 'Waiting for the assistant…' : 'Ask the assistant for an itinerary to see your travel plan here.'}
+              {saved.loading ? 'Loading your saved planner…' : conversation.pending ? 'Waiting for the assistant…'
+                : 'Ask the assistant for an itinerary to see your travel plan here.'}
             </p>
           )}
         </section>
@@ -174,7 +173,10 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           <header className="planner-panel-header">
             <h2 id="planner-map-title">Travel Map</h2>
           </header>
-          <PlannerMapPreview plan={currentPlan} />
+          <PlannerMapPreview plan={currentPlan} savedRoutes={{
+            result: saved.routes, error: saved.routeError, pending: saved.phase === 'MAP',
+            retry: saved.retryRoutes, busy: saved.writing || !!saved.phase,
+          }} />
         </section>
       </div>
     </div>

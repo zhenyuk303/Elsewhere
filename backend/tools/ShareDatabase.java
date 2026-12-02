@@ -10,7 +10,7 @@ import java.util.*;
 class ShareDatabase {
     private static final List<String> TABLES = List.of("users", "auth_sessions", "oauth_login_states",
             "oauth_identities", "footprint_libraries", "footprints", "footprint_imports",
-            "footprint_upload_sessions", "footprint_upload_frames", "travel_media", "travel_guides",
+            "footprint_upload_sessions", "footprint_upload_frames", "travel_media", "travel_guides", "planner_workspaces",
             "community_posts", "community_comments", "community_likes", "community_follows",
             "community_editorial_authors", "community_editorial_author_accounts", "community_editorial_posts", "community_editorial_likes",
             "community_editorial_comments", "community_editorial_follows", "community_editorial_messages");

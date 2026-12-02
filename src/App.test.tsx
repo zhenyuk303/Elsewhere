@@ -493,15 +493,20 @@ describe('App', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Guides' })).toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
       const generated = {
         title: 'A day in Hangzhou', destination: 'Hangzhou, China', province: 'Zhejiang', city: 'Hangzhou',
         snapshot: 'A lakeside walk.', experiences: ['Walk along West Lake'], localFlavors: 'Longjing tea.',
         days: [{ title: 'Lakeside', stops: [{ place: 'West Lake', start: '09:00', end: '11:00', notes: 'Walk along the shore.' }] }],
       }
-      vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/assistant/chat'
-        ? Response.json({ answer: 'Here is your plan.', plan: generated })
-        : new Response(null, { status: 503 })))
+      const workspace = { messages: [], plan: null, canUndo: false, routes: null, phase: null, prompt: null, error: null, routeError: null }
+      vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+        if (path === '/api/assistant/planner-workspace') return Response.json(workspace)
+        if (path === '/api/assistant/planner-workspace/messages') {
+          return Response.json({ ...workspace, messages: [{ role: 'assistant', content: 'Here is your plan.', plan: generated }], plan: generated })
+        }
+        return new Response(null, { status: 503 })
+      }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'AI assistant' })) })
       await act(async () => {
         fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Plan one day in Hangzhou' } })
         fireEvent.click(screen.getByRole('button', { name: 'Send' }))

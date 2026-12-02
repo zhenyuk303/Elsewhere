@@ -103,6 +103,18 @@ CREATE TABLE IF NOT EXISTS travel_guides (
   CONSTRAINT fk_travel_guide_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS planner_workspaces (
+  user_id BIGINT NOT NULL PRIMARY KEY,
+  content LONGTEXT NOT NULL,
+  phase VARCHAR(8),
+  task_id CHAR(36),
+  claim_token CHAR(36),
+  claim_until TIMESTAMP(3),
+  updated_at TIMESTAMP(3) NOT NULL,
+  INDEX idx_planner_pending (phase, claim_until, updated_at),
+  CONSTRAINT fk_planner_workspace_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS community_posts (
   seq BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   id CHAR(36) NOT NULL UNIQUE,
