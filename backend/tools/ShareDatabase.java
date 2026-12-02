@@ -12,7 +12,7 @@ class ShareDatabase {
             "oauth_identities", "footprint_libraries", "footprints", "footprint_imports",
             "footprint_upload_sessions", "footprint_upload_frames", "travel_media", "travel_guides",
             "community_posts", "community_comments", "community_likes", "community_follows",
-            "community_editorial_authors", "community_editorial_posts", "community_editorial_likes",
+            "community_editorial_authors", "community_editorial_author_accounts", "community_editorial_posts", "community_editorial_likes",
             "community_editorial_comments", "community_editorial_follows", "community_editorial_messages");
     private static final Set<String> THEMES = Set.of("COAST", "MOUNTAINS", "CITY", "COUNTRYSIDE", "CULTURE", "FOOD", "WILDLIFE");
 

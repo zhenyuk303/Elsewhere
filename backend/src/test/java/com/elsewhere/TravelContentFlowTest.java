@@ -3,6 +3,8 @@ package com.elsewhere;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -12,13 +14,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import static com.elsewhere.ApiTestRequests.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -34,6 +40,7 @@ class TravelContentFlowTest {
     @Autowired MockMvc mvc;
     @Autowired AuthService auth;
     @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean ChatModelProvider model;
 
     @Test
@@ -43,6 +50,10 @@ class TravelContentFlowTest {
         String legacy = UUID.randomUUID().toString();
         Cookie reader = account("editorial_reader");
         Cookie outsider = account("editorial_outsider");
+        long author = jdbc.queryForObject("""
+                SELECT a.user_id FROM community_editorial_posts p
+                JOIN community_editorial_author_accounts a ON a.author_id=p.author_id WHERE p.id=?
+                """, Long.class, first);
         mvc.perform(get("/api/community/posts/{id}", first)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/community/posts").param("limit", "1").cookie(reader))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.posts[0].id").value(first))
@@ -52,9 +63,11 @@ class TravelContentFlowTest {
         mvc.perform(get("/api/community/posts").param("q", "天坛").cookie(reader))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.posts[0].id").value("ne-temple-heaven"));
         mvc.perform(get("/api/community/editorial/authors/{id}/posts", contact).cookie(reader))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(first));
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(first))
+                .andExpect(jsonPath("$[0].ownerId").value(author));
         mvc.perform(get("/api/community/posts/{id}", first).cookie(reader))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").isEmpty())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").value(author))
+                .andExpect(jsonPath("$.editorial.authorId").value(contact))
                 .andExpect(jsonPath("$.photos[0].alt").isNotEmpty()).andExpect(jsonPath("$.editorial.avatar").isNotEmpty());
 
         var savedLocally = Map.of("ownerId", auth.requireUser(reader.getValue()).id(), "likedIds", List.of(first), "followedIds", List.of(contact),
@@ -68,7 +81,9 @@ class TravelContentFlowTest {
         }
         mvc.perform(get("/api/community/posts").param("section", "likes").cookie(reader))
                 .andExpect(jsonPath("$.posts.length()").value(1)).andExpect(jsonPath("$.posts[0].likeCount").value(1));
-        mvc.perform(get("/api/community/following").cookie(reader)).andExpect(jsonPath("$[0].name").value("阿榆"));
+        mvc.perform(put("/api/community/following/{id}", author).cookie(reader)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/community/following").cookie(reader))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("阿榆"));
         mvc.perform(get("/api/community/posts/{id}/comments", first).cookie(reader))
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].privateLegacy").value(true));
         mvc.perform(get("/api/community/posts/{id}/comments", first).cookie(outsider)).andExpect(jsonPath("$.length()").value(0));
@@ -88,6 +103,31 @@ class TravelContentFlowTest {
     }
 
     @Test
+    void editorialAuthorAccountsOwnPostsButCannotAuthenticate() throws Exception {
+        var editorial = jdbc.queryForMap("""
+                SELECT u.id,u.username_key,u.password_hash FROM users u
+                JOIN community_editorial_author_accounts a ON a.user_id=u.id WHERE a.author_id=?
+                """, "sample:阿榆");
+        long userId = ((Number) editorial.get("id")).longValue();
+        String usernameKey = (String) editorial.get("username_key");
+        assertThat((String) editorial.get("password_hash")).startsWith("$2a$10$");
+        String password = "Aa1!" + UUID.randomUUID();
+        jdbc.update("UPDATE users SET password_hash=? WHERE id=?", new BCryptPasswordEncoder(10).encode(password), userId);
+        assertThatThrownBy(() -> auth.login(usernameKey, password, null)).isInstanceOfSatisfying(
+                ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(401));
+
+        jdbc.update("INSERT INTO oauth_identities(provider,app_id,provider_user_id,user_id,created_at) VALUES (?,?,?,?,?)",
+                "github", "editorial-test", "author", userId, Timestamp.from(Instant.now()));
+        assertThatThrownBy(() -> auth.loginExternal("github", "editorial-test", "author", null)).isInstanceOfSatisfying(
+                ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(401));
+
+        Cookie reader = account("editorial_session_reader");
+        long readerId = auth.requireUser(reader.getValue()).id();
+        jdbc.update("UPDATE auth_sessions SET user_id=? WHERE user_id=?", userId, readerId);
+        mvc.perform(get("/api/auth/me").cookie(reader)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void searchesExistingEditorialPostsAndPublishedPostsButNeverDrafts() throws Exception {
         when(model.complete(any())).thenReturn(new ChatModelProvider.Result("See the evidence [P1].", false));
         Cookie author = account("search_writer");
@@ -102,6 +142,11 @@ class TravelContentFlowTest {
         mvc.perform(search(reader, "Elsewhere 里有没有其他用户发布北京天坛的帖子？"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.search.posts[0].id").value("ne-temple-heaven"))
                 .andExpect(jsonPath("$.search.posts[0].source").value("editorial"));
+        mvc.perform(search(reader, "北京的帖子推荐几个呢"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("找到 5 篇相关社区精选帖，点开下方卡片可以查看原帖。"))
+                .andExpect(jsonPath("$.search.posts.length()").value(5))
+                .andExpect(jsonPath("$.search.communityStatus").value("found"));
         mvc.perform(search(reader, "我想去北京旅行，其他用户有哪些经验值得参考？"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.search.communityStatus").value("found"));
         mvc.perform(search(reader, "现在 Community 有什么 Post？"))

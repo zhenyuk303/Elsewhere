@@ -193,6 +193,8 @@ After logging in, choose **Footprints** in the primary navigation. Every account
 
 Spring Boot 启动时为 MySQL 补建精选帖相关表，从 `backend/src/main/resources/community/` 只导入缺失的精选帖和作者。重复启动保留原有数据。首页、关键词搜索、AI 搜索、详情及作者页都读取 MySQL。精选帖保存正文、地点、作者、排序、图片地址、替代文字和头像地址，公开图片文件继续由 `public/images/` 提供。
 
+注册会员使用 `users` 表保存账号和 BCrypt 密码哈希。启动时，`community_editorial_author_accounts` 把每位精选作者关联到独立的系统作者账号，保留原帖 ID 和精选来源。系统作者账号只用于内容归属，禁用密码登录、OAuth 登录及 Session。已有会员按原方式注册和登录。
+
 精选帖的点赞、评论、关注和私人笔记均按账号存储。首次在原浏览器打开社区时会迁移该账号的精选帖互动。原本仅保存在浏览器里的评论仅本人可见，精选作者页上的笔记也是私人记录。共享 SQL 仅包含表定义和原有公开足迹初始数据。
 
 | 操作 | 接口 |
@@ -233,7 +235,7 @@ Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs
 
 Guides 初次打开时没有行程，提出包含目的地与天数的规划需求后生成行程卡片，可继续修改或保存为攻略草稿。路线图按每日停靠顺序显示景点标记和高德实际道路线路，可切换查看单日或全部日期。中国大陆覆盖范围内，直线距离不超过 3 公里的路段尝试步行路线，更远的路段使用驾车路线。未确认地点或路段时页面会提示。高德 JS Key 白名单须包含实际访问前端的主机名。
 
-Community 的 Search AI 查询 MySQL 已发布帖子及首页共用的编辑精选目录。需要公开最新信息时，使用 Tavily 搜索并单独列出网页来源。问题和检索到的公开片段会发给模型，联网检索问题会发给 Tavily。模型不可用时，已检索的原帖和网页仍可打开。缺少 Tavily 凭据时，站内检索可用，联网区会提示未配置。
+Community 的 Search AI 查询 MySQL 已发布帖子及首页共用的编辑精选目录。回复开头与推荐卡片使用同一批搜索结果，简单的找帖请求直接展示结果。需要解读帖子或网页内容时，问题和检索到的公开片段会发给模型。需要公开最新信息时，使用 Tavily 搜索并单独列出网页来源。模型不可用时，已检索的原帖和网页仍可打开。缺少 Tavily 凭据时，站内检索可用，联网区会提示未配置。
 
 替换成自有模型时，实现 Spring 的 `ChatModelProvider` 并将其作为首选 Bean，或替换当前的 `DeepSeekModel` Bean。Community 检索、来源展示和 Guides 行程结构验证都在模型适配器之外。
 

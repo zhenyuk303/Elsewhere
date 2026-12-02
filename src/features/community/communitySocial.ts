@@ -45,7 +45,7 @@ function isComment(value: unknown): value is CommunityComment {
 export function communityAuthor(post: CommunityPost): CommunityContact {
   const name = post.author.trim()
   const normalized = name.normalize('NFKC').toLowerCase()
-  const id = post.ownerId === null ? `sample:${normalized}` : `account:${post.ownerId}`
+  const id = post.editorial?.authorId ?? (post.editorial || post.ownerId === null ? `sample:${normalized}` : `account:${post.ownerId}`)
   const initials = name.split(/\s+/u).filter(Boolean).slice(0, 2)
     .map(part => Array.from(part)[0]).join('').toUpperCase()
   return { id, name: name || 'Community member', initials: initials || 'CM', avatar: post.editorial?.avatar }

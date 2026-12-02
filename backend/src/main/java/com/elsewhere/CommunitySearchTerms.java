@@ -11,7 +11,7 @@ record CommunitySearchTerms(List<String> topics, List<String> candidates) {
             "有没有(?:关于)?|是否有(?:关于)?|有什么|有哪些|我想去|计划去|想去|关于|其他用户|社区用户|用户|发过|发布过?|分享过?|"
             + "旅行经历|旅行经验|旅行|旅游|攻略|经验|帖子|贴文|社区|站内|值得参考|推荐|相关|现在|这些|里面|其中|请问|帮我|"
             + "结合|参考|网上|互联网|网络搜索|联网|官方|官网|最新|近期|开放时间|开放信息|门票|票价|信息|建议|"
-            + "一个|一些|周末|行程|给我|一下|想知道|我想|请|的|呢|吗"
+            + "一个|一些|几[篇个条]|周末|行程|给我|一下|想知道|我想|请|的|呢|吗"
             + "|\\b(?:elsewhere|community|posts?|are|is|do|have|any|what|which|about|has|shared?|people|users?|"
             + "there|recommend|please|information|search|find|some|visit|travel|trip|travelling|traveling|experiences?|"
             + "in|around|for|the|on|of|and|a|an|now|latest|online|web|official|opening|hours|tickets?|can|i|to|go|"

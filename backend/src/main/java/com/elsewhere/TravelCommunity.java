@@ -36,7 +36,7 @@ class TravelCommunity {
                              List<Photo> photos, List<TravelGuides.Day> itinerary, String itinerarySource) {}
     public record Content(String title, String body, String city, String province, List<Photo> photos, Attachment attachment) {}
     public record Draft(String id, Instant updatedAt, @JsonUnwrapped Content content) {}
-    public record Editorial(String subject, String avatar) {}
+    public record Editorial(String subject, String avatar, String authorId) {}
     public record Post(String id, Long ownerId, String author, Instant publishedAt, int likeCount, boolean liked,
                        @JsonUnwrapped Content content, @JsonInclude(JsonInclude.Include.NON_NULL) Editorial editorial) {
         Post(String id, long ownerId, String author, Instant publishedAt, int likeCount, boolean liked, Content content) {
@@ -269,6 +269,12 @@ class TravelCommunity {
         long other;
         try { other = Long.parseLong(id); }
         catch (NumberFormatException ex) { throw missing(); }
+        var editorialAuthor = jdbc.queryForList(
+                "SELECT author_id FROM community_editorial_author_accounts WHERE user_id=?", String.class, other);
+        if (!editorialAuthor.isEmpty()) {
+            activity.follow(owner, editorialAuthor.getFirst(), following);
+            return;
+        }
         if (owner == other || jdbc.queryForList("SELECT id FROM users WHERE id=?", Long.class, other).isEmpty()) throw missing();
         if (!following) jdbc.update("DELETE FROM community_follows WHERE user_id=? AND followed_id=?", owner, other);
         else {

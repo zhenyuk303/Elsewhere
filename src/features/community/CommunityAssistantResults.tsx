@@ -30,18 +30,18 @@ export function CommunityAssistantResults({ search, pending, failed, localPosts,
 }) {
   const communityStatus = search?.communityStatus
   const webStatus = search?.webStatus
+  const posts = search?.posts ?? []
   return (
     <>
       <section className="community-assistant-related" aria-labelledby="community-assistant-related-title">
         <h3 id="community-assistant-related-title">Related posts</h3>
         {pending && <p role="status">Looking for posts and sources…</p>}
         {failed && <p>Search could not be completed.</p>}
-        {communityStatus === 'empty' && <p>No matching posts.</p>}
-        {communityStatus === 'found' && search?.publishedStatus === 'empty' && <p>Editorial selections · No matching user-published posts.</p>}
-        {communityStatus === 'unavailable' && <p>Published posts could not be searched.</p>}
-        {!!search?.posts.length && (
+        {!posts.length && communityStatus === 'empty' && <p>No matching posts.</p>}
+        {!posts.length && communityStatus === 'unavailable' && <p>Community search is temporarily unavailable.</p>}
+        {!!posts.length && (
           <ol className="community-assistant-sources">
-            {search.posts.map((post, index) => {
+            {posts.map((post, index) => {
               const photo = post.cover ?? localPosts.find(item => item.id === post.id)?.photos[0]
               return (
                 <li key={post.id}>

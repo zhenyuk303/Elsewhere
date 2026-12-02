@@ -14,11 +14,11 @@ afterEach(() => {
 })
 
 it('loads an editorial post returned by Search AI from the server when it is outside the current feed', async () => {
-  const result = { ...post('ne-temple-heaven', 'A day at the museum'), ownerId: null, publishedAt: null,
-    editorial: { subject: 'Temple of Heaven' } }
+  const result = { ...post('ne-temple-heaven', 'A day at the museum'), ownerId: 91, publishedAt: null,
+    editorial: { subject: 'Temple of Heaven', authorId: 'sample:writer' } }
   const fetch = vi.fn(async (path: string) => {
-    if (path === '/api/assistant/chat') return Response.json({ answer: 'See the post [P1].', search: {
-      communityStatus: 'found', webStatus: 'not_requested', modelStatus: 'ok', sources: [],
+    if (path === '/api/assistant/chat') return Response.json({ answer: 'Found one editorial post.', search: {
+      communityStatus: 'found', publishedStatus: 'empty', webStatus: 'not_requested', modelStatus: 'not_requested', sources: [],
       posts: [{ id: result.id, source: 'editorial', title: result.title, author: result.author,
         location: result.city, excerpt: result.body }],
     } })
@@ -32,9 +32,14 @@ it('loads an editorial post returned by Search AI from the server when it is out
   fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Any museum posts?' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  fireEvent.click(await screen.findByRole('button', { name: /A day at the museum/ }))
+  const recommendation = await screen.findByRole('button', { name: /A day at the museum/ })
+  expect(screen.getByText('Found one editorial post.')).toBeVisible()
+  expect(screen.queryByText(/no matching.*posts/i)).not.toBeInTheDocument()
+  fireEvent.click(recommendation)
   expect(await screen.findByRole('dialog', { name: result.title })).toBeVisible()
   expect(fetch).toHaveBeenCalledWith(`/api/community/posts/${result.id}`, expect.anything())
+  fireEvent.click(screen.getByRole('button', { name: "View Writer's profile" }))
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/community/editorial/authors/sample%3Awriter/posts', expect.anything()))
 })
 
 it('uses server cursors for editorial posts and cycles back to the beginning on refresh', async () => {

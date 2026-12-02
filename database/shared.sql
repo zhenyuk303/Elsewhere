@@ -166,6 +166,13 @@ CREATE TABLE IF NOT EXISTS community_editorial_authors (
   avatar VARCHAR(255)
 );
 
+CREATE TABLE IF NOT EXISTS community_editorial_author_accounts (
+  author_id VARCHAR(160) NOT NULL PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE,
+  CONSTRAINT fk_editorial_account_author FOREIGN KEY (author_id) REFERENCES community_editorial_authors(id),
+  CONSTRAINT fk_editorial_account_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
 CREATE TABLE IF NOT EXISTS community_editorial_posts (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
   author_id VARCHAR(160) NOT NULL,

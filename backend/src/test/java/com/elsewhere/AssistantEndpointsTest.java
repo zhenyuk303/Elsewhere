@@ -94,12 +94,46 @@ class AssistantEndpointsTest {
         when(posts.publishedSearchDocuments(anyList())).thenThrow(new DataAccessResourceFailureException("unavailable"));
         when(web.search(anyString())).thenReturn(new CommunityWebSearch.Result("unavailable", List.of()));
         when(model.complete(any())).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
-        var result = assistant.answer(List.of(new AssistantController.Message("user", "结合社区帖子和网上信息，推荐北京天坛。"))).search();
-        assertThat(result.communityStatus()).isEqualTo("unavailable");
+        var reply = assistant.answer(List.of(new AssistantController.Message("user", "结合社区帖子和网上信息，推荐北京天坛。")));
+        var result = reply.search();
+        assertThat(reply.answer()).startsWith("找到 1 篇相关社区精选帖");
+        assertThat(result.communityStatus()).isEqualTo("found");
+        assertThat(result.publishedStatus()).isEqualTo("unavailable");
         assertThat(result.webStatus()).isEqualTo("unavailable");
         assertThat(result.modelStatus()).isEqualTo("unavailable");
         assertThat(result.posts()).extracting(CommunitySearchAssistant.RelatedPost::id).contains("ne-temple-heaven");
         assertThat(result.sources()).isEmpty();
+    }
+
+    @Test
+    void editorialRecommendationsAndChatOpeningUseTheSameSearchResults() throws Exception {
+        var catalog = mock(EditorialCatalog.class);
+        var model = mock(ChatModelProvider.class);
+        var web = mock(CommunityWebSearch.class);
+        when(catalog.entries()).thenReturn(List.of(new EditorialCatalog.Entry("ne-temple-heaven", "北京天坛", "祈年殿",
+                "北京", "北京", "Nana看海", "Temple of Heaven", List.of())));
+        var searchAssistant = new CommunitySearchAssistant(mock(TravelCommunity.class), catalog, web, model, json);
+        var recommendation = new AssistantController.Message("user", "北京的帖子推荐几个呢");
+
+        var reply = searchAssistant.answer(List.of(recommendation));
+        assertThat(reply.answer()).isEqualTo("找到 1 篇相关社区精选帖，点开下方卡片可以查看原帖。");
+        assertThat(reply.search().communityStatus()).isEqualTo("found");
+        assertThat(reply.search().publishedStatus()).isEqualTo("empty");
+        assertThat(reply.search().posts()).extracting(CommunitySearchAssistant.RelatedPost::id).containsExactly("ne-temple-heaven");
+        verifyNoInteractions(model, web);
+
+        when(model.complete(any())).thenReturn(new ChatModelProvider.Result("天坛的祈年殿值得看 [P1]。", false));
+        var followUp = searchAssistant.answer(List.of(recommendation,
+                new AssistantController.Message("assistant", "没有帖子 [publishedStatus: empty]。"),
+                new AssistantController.Message("user", "这些帖子里哪里适合看古建筑？")));
+        assertThat(followUp.answer()).startsWith(reply.answer()).endsWith("天坛的祈年殿值得看 [P1]。");
+        var request = org.mockito.ArgumentCaptor.forClass(ChatModelProvider.Request.class);
+        verify(model).complete(request.capture());
+        assertThat(request.getValue().messages()).hasSize(2);
+        var evidence = json.readTree(request.getValue().messages().getLast().content());
+        assertThat(evidence.path("priorTopic").asText()).isEqualTo(recommendation.content());
+        assertThat(evidence.path("evidence").get(0).path("title").asText()).isEqualTo("北京天坛");
+        assertThat(evidence.has("publishedStatus")).isFalse();
     }
 
     @Test

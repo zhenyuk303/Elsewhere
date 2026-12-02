@@ -22,20 +22,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 class EditorialCatalog {
     private record Seed(String id, String title, String body, String city, String province, String author, String wiki) {}
     private record SeedPhoto(String file, String alt) {}
+    private record Author(String id, String name) {}
     record Entry(String id, String title, String body, String city, String province, String author, String wiki,
                  List<TravelCommunity.Photo> photos) {}
 
     private static final TypeReference<List<TravelCommunity.Photo>> PHOTO_LIST = new TypeReference<>() {};
     private static final String SELECT = """
-            SELECT p.*, a.name, a.avatar,
+            SELECT p.*, a.name, a.avatar, account.user_id,
                 (SELECT COUNT(*) FROM community_editorial_likes l WHERE l.post_id=p.id) AS likes,
                 EXISTS(SELECT 1 FROM community_editorial_likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked
             FROM community_editorial_posts p JOIN community_editorial_authors a ON p.author_id=a.id
+            JOIN community_editorial_author_accounts account ON account.author_id=a.id
             """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
-    EditorialCatalog(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate transaction) throws IOException {
+    EditorialCatalog(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate transaction, AuthService auth) throws IOException {
         this.jdbc = jdbc;
         this.json = json;
         var batches = new ArrayList<List<Seed>>();
@@ -48,7 +50,10 @@ class EditorialCatalog {
         }
         Map<String, List<SeedPhoto>> photos = readSeed("editorial-photos", new TypeReference<>() {});
         Map<String, String> avatars = readSeed("community-avatars", new TypeReference<>() {});
-        transaction.executeWithoutResult(status -> seed(ordered, photos, avatars));
+        transaction.executeWithoutResult(status -> {
+            seed(ordered, photos, avatars);
+            linkAuthorAccounts(auth);
+        });
     }
 
     private <T> T readSeed(String name, TypeReference<T> type) throws IOException {
@@ -82,6 +87,21 @@ class EditorialCatalog {
     private void insertMissing(String sql, Object... args) {
         try { jdbc.update(sql, args); }
         catch (DuplicateKeyException ignored) { /* Another application instance seeded the same ID. */ }
+    }
+
+    private void linkAuthorAccounts(AuthService auth) {
+        var authors = jdbc.query("""
+                SELECT a.id,a.name FROM community_editorial_authors a
+                WHERE NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts account WHERE account.author_id=a.id)
+                ORDER BY a.id FOR UPDATE
+                """, (rs, index) -> new Author(rs.getString(1), rs.getString(2)));
+        for (var author : authors) {
+            if (!jdbc.queryForList("""
+                    SELECT user_id FROM community_editorial_author_accounts WHERE author_id=? FOR UPDATE
+                    """, Long.class, author.id()).isEmpty()) continue;
+            long user = auth.createEditorialUser(author.id(), author.name());
+            jdbc.update("INSERT INTO community_editorial_author_accounts(author_id,user_id) VALUES (?,?)", author.id(), user);
+        }
     }
 
     List<Entry> entries() {
@@ -137,8 +157,9 @@ class EditorialCatalog {
     private final RowMapper<TravelCommunity.Post> postMapper = (row, index) -> {
         var content = new TravelCommunity.Content(row.getString("title"), row.getString("body"), row.getString("city"),
                 row.getString("province"), photos(row.getString("photos")), null);
-        return new TravelCommunity.Post(row.getString("id"), null, row.getString("name"), null, row.getInt("likes"),
-                row.getBoolean("liked"), content, new TravelCommunity.Editorial(row.getString("subject"), row.getString("avatar")));
+        return new TravelCommunity.Post(row.getString("id"), row.getLong("user_id"), row.getString("name"), null, row.getInt("likes"),
+                row.getBoolean("liked"), content,
+                new TravelCommunity.Editorial(row.getString("subject"), row.getString("avatar"), row.getString("author_id")));
     };
 
     private String encode(List<TravelCommunity.Photo> photos) {

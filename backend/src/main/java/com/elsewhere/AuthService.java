@@ -25,6 +25,7 @@ public class AuthService {
     public record SignedIn(User user, String token) {}
 
     private final JdbcTemplate jdbc;
+    private static final String EDITORIAL_USERNAME_PREFIX = "editorial:";
     private static final Pattern REGISTRATION_PASSWORD =
             Pattern.compile("(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[\\p{P}\\p{S}]).+", Pattern.DOTALL);
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(10);
@@ -40,6 +41,9 @@ public class AuthService {
         validateNewPassword(password);
         String clean = username.trim();
         String key = clean.toLowerCase(Locale.ROOT);
+        if (key.startsWith(EDITORIAL_USERNAME_PREFIX)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username is reserved");
+        }
         try {
             jdbc.update("INSERT INTO users(username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
                     clean, key, passwords.encode(password), Timestamp.from(Instant.now()));
@@ -52,7 +56,9 @@ public class AuthService {
     @Transactional
     public SignedIn login(String usernameKey, String password, String previousToken) {
         var credentials = jdbc.query("""
-                SELECT id, username, password_hash FROM users WHERE username_key = ?
+                SELECT u.id, u.username, u.password_hash FROM users u
+                WHERE u.username_key = ?
+                  AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
                 """, (rs, row) -> new Credentials(new User(rs.getLong(1), rs.getString(2)), rs.getString(3)),
                 usernameKey).stream().findFirst().orElse(null);
         boolean validInput = password != null && !password.isBlank()
@@ -81,7 +87,8 @@ public class AuthService {
     public User requireUser(String token) {
         if (token == null || token.isBlank()) throw unauthorized();
         return jdbc.query("SELECT u.id, u.username FROM auth_sessions s JOIN users u ON u.id = s.user_id "
-                        + "WHERE s.token_hash = ? AND s.expires_at > ?",
+                        + "WHERE s.token_hash = ? AND s.expires_at > ? "
+                        + "AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)",
                 (rs, row) -> new User(rs.getLong(1), rs.getString(2)), tokenHash(token), Timestamp.from(Instant.now()))
                 .stream().findFirst().orElseThrow(AuthService::unauthorized);
     }
@@ -97,6 +104,10 @@ public class AuthService {
                         + "WHERE i.provider = ? AND i.app_id = ? AND i.provider_user_id = ?",
                 (rs, row) -> new User(rs.getLong(1), rs.getString(2)), provider, appId, providerUserId)
                 .stream().findFirst().orElseGet(() -> createExternalUser(provider, appId, providerUserId));
+        if (Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM community_editorial_author_accounts WHERE user_id=?)", Boolean.class, user.id()))) {
+            throw badCredentials();
+        }
         return createSession(user, previousToken);
     }
 
@@ -118,9 +129,17 @@ public class AuthService {
     @Transactional
     public void createDemoUser(String username, String password) {
         String key = username.toLowerCase(Locale.ROOT);
-        if (findByKey(key).isEmpty())
+        if (!key.startsWith(EDITORIAL_USERNAME_PREFIX) && findByKey(key).isEmpty())
             jdbc.update("INSERT INTO users(username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
                     username, key, passwords.encode(password), Timestamp.from(Instant.now()));
+    }
+
+    long createEditorialUser(String authorId, String name) {
+        String key = EDITORIAL_USERNAME_PREFIX + tokenHash(authorId).substring(0, 20);
+        String username = name.codePointCount(0, name.length()) <= 30 ? name : key;
+        jdbc.update("INSERT INTO users(username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
+                username, key, passwords.encode(newToken()), Timestamp.from(Instant.now()));
+        return findByKey(key).orElseThrow().id();
     }
 
     private Optional<User> findByKey(String key) {
