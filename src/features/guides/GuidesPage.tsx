@@ -4,7 +4,7 @@ import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuideEditor } from './GuideEditor'
 import { GuideItinerary } from './GuideItinerary'
 import { GuideRouteMap, type GuideMapRenderer } from './GuideRouteMap'
-import { guideCover, guideProvinces, guideRepository, sampleGuides, type Guide, type GuideDraft, type GuideRepository } from './guidesData'
+import { guideCover, guideProvinces, guideRepository, type Guide, type GuideDraft, type GuideRepository } from './guidesData'
 import './guides.css'
 
 function matchesGuide(guide: Guide, province: string, query: string) {
@@ -20,7 +20,7 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
   onOpenPlanner?: () => void
   mapRenderer?: GuideMapRenderer
 }) {
-  const [guides, setGuides] = useState(sampleGuides)
+  const [guides, setGuides] = useState<Guide[]>([])
   const [province, setProvince] = useState('')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -50,7 +50,7 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
     initialLoad.current = repository.list(ownerId).then(records => {
       if (active) setGuides(records)
     }).catch(() => {
-      if (active) setNotice('Saved guides could not be loaded. You can still browse the examples.')
+      if (active) setNotice('Saved guides could not be loaded.')
     }).finally(() => {
       if (active) setLoading(false)
     })
@@ -202,6 +202,8 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
                   </li>
                 ))}
               </ul>
+            ) : !guides.some(guide => guide.status !== 'draft') ? (
+              <div className="guides-empty"><p>No guides yet.</p></div>
             ) : (
               <div className="guides-empty">
                 <p>No guides match your search.</p>

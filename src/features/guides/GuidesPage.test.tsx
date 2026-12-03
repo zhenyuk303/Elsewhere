@@ -1,7 +1,24 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuidesPage } from './GuidesPage'
-import { sampleGuides, type Guide, type GuideDraft } from './guidesData'
+import { serverGuides } from './guidesApi'
+import { sampleGuides } from './guideSamples'
+import type { Guide, GuideDraft } from './guidesData'
+
+it('shows an empty account without flashing the former sample guides while loading', async () => {
+  let finish!: (response: Response) => void
+  const request = new Promise<Response>(resolve => { finish = resolve })
+  vi.stubGlobal('fetch', vi.fn(() => request))
+  try {
+    render(<GuidesPage ownerId={2} repository={serverGuides} />)
+    expect(screen.queryByText('The Lakes of Xicheng')).not.toBeInTheDocument()
+    await act(async () => { finish(Response.json([])) })
+    expect(await screen.findByText('No guides yet.')).toBeVisible()
+    expect(screen.queryByText('The Lakes of Xicheng')).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('staggers card entrances within the shared delay cap and honors reduced motion', () => {
   const cancel = vi.fn()

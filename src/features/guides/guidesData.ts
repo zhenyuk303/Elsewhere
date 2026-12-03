@@ -1,5 +1,4 @@
 import { travelSlides } from '../carousel/carouselData'
-import { sampleGuides } from './guideSamples'
 import { upgradeLegacyGuide } from './legacyGuide'
 
 export type GuideStatus = 'draft' | 'published'
@@ -60,8 +59,6 @@ export function guideCover(guide: GuideDraft): string {
   return provinceImages.get(guide.province) || ''
 }
 
-export { sampleGuides }
-
 type StoredGuide = Guide & { ownerId: number; createdAt: number }
 
 const storeName = 'guides'
@@ -102,14 +99,8 @@ export const guideRepository: GuideRepository = {
         request.onerror = () => reject(new Error('Could not read guides saved in this browser.'))
       })
 
-      const bundled = new Map(sampleGuides.map(guide => [guide.id, guide]))
-      const additions: Guide[] = []
-      for (const { ownerId: _ownerId, createdAt: _createdAt, ...guide } of records.sort((a, b) => b.createdAt - a.createdAt)) {
-        const updated = upgradeLegacyGuide(guide)
-        if (bundled.has(guide.id)) bundled.set(guide.id, updated)
-        else additions.push(updated)
-      }
-      return [...additions, ...bundled.values()]
+      return records.sort((a, b) => b.createdAt - a.createdAt)
+        .map(({ ownerId: _ownerId, createdAt: _createdAt, ...guide }) => upgradeLegacyGuide(guide))
     } finally {
       database.close()
     }
@@ -133,11 +124,11 @@ export const guideRepository: GuideRepository = {
         const request = store.get([ownerId, guideId])
         request.onsuccess = () => {
           const previous = request.result as StoredGuide | undefined
-          if (!previous && !sampleGuides.some(sample => sample.id === guideId)) {
+          if (!previous) {
             transaction.abort()
             return
           }
-          store.put({ ...guide, ownerId, createdAt: previous?.createdAt ?? Date.now() } satisfies StoredGuide)
+          store.put({ ...guide, ownerId, createdAt: previous.createdAt } satisfies StoredGuide)
         }
       })
       return guide

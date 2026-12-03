@@ -1,5 +1,5 @@
 import { newTravelId, prepareTravelPhotos, travelRequest } from '../travel/travelApi'
-import { guideRepository, sampleGuides, type Guide, type GuideDraft } from './guidesData'
+import { guideRepository, type Guide, type GuideDraft } from './guidesData'
 
 export async function listSavedGuides() {
   return travelRequest<Guide[]>('/guides')
@@ -9,9 +9,13 @@ export const serverGuides = {
   newId: newTravelId,
 
   async list(ownerId: number): Promise<Guide[]> {
-    const [saved, browser] = await Promise.all([listSavedGuides(), guideRepository.list(ownerId).catch(() => sampleGuides)])
+    const [saved, browser] = await Promise.all([listSavedGuides(), guideRepository.list(ownerId).catch(() => [])])
     const ids = new Set(saved.map(guide => guide.id))
-    return [...saved, ...browser.filter(guide => !ids.has(guide.id))]
+    const browserById = new Map(browser.map(guide => [guide.id, guide]))
+    // A browser edit can predate the account's initial copy of a former sample.
+    const accountGuides = saved.map(guide => guide.status == null && guide.id.startsWith('sample-')
+      ? browserById.get(guide.id) ?? guide : guide)
+    return [...accountGuides, ...browser.filter(guide => !ids.has(guide.id))]
   },
 
   async save(_ownerId: number, draft: GuideDraft, id = newTravelId()): Promise<Guide> {

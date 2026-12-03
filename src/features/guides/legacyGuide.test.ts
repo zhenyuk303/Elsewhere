@@ -1,4 +1,5 @@
-import { sampleGuides, type Guide } from './guidesData'
+import { sampleGuides } from './guideSamples'
+import type { Guide } from './guidesData'
 import { upgradeLegacyGuide } from './legacyGuide'
 
 const legacyGuide: Guide = {
