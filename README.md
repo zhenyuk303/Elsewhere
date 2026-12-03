@@ -212,6 +212,14 @@ Guides 的 AI Travel Planner 会把对话、当前行程、可撤销的行程版
 
 演示时让两个账号连接同一套后端和 MySQL。A 在 Guides 保存并发布攻略，再从 Community 的分享菜单发布。B 刷新社区后搜索该攻略并评论，A 重新打开帖子即可读到评论。也可以由 A 分享一条带私有照片的足迹，B 能看到帖内照片，A 的原始足迹仍由 A 的账号访问。跨设备挑选并上传图片时，通过 HTTPS 打开前端。
 
+### Community 真人私信与在线状态
+
+登录后可以从真人作者页的 **Message** 进入一对一文字聊天，也可以在 **Messages → Chats** 打开已有会话。私信和服务端 UTC 时间保存在 MySQL，前端按本地时区显示。已有精选作者的私人笔记在 **Private notes** 中。
+
+- 像平常一样在 IDEA 运行 `ElsewhereApplication`，前端运行 `npm run dev`。Spring Boot 启动时会建缺失的私信表。
+- 在线状态默认连接 `127.0.0.1:6379`。可在 IDEA 运行配置的环境变量或本机 `backend/.env` 设置 `REDIS_HOST`、`REDIS_PORT`，按需设置 `REDIS_PASSWORD`。可以使用已有 Redis，或从安装了 Redis 的 WSL Linux 环境启动服务。
+- 在线状态每条 WebSocket 连接独立续期。浏览器约每 25 秒发送一次心跳，异常断线的在线标记在约 90 秒后过期。Redis 未配置或不可用时显示「状态未知」，聊天和历史仍走 MySQL。
+
 Use the wheel, drag the photos, or press the arrow keys to browse an endless loop of photos matching the current filters. Selecting a photo scrolls the reel to bring it to the right and opens its details.
 
 The gallery uses derived WebP thumbnails stored in `public/images/footprint-thumbs`. If the login carousel assets change, run `node scripts/generate-footprint-thumbnails.mjs` from this directory with FFmpeg installed and verify the one-to-one asset pairing. This command does not replace the login carousel files.

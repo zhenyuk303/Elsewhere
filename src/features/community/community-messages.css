@@ -72,3 +72,13 @@
   .community-message-send-row > span { max-width: 12rem; font-size: .64rem; }
   .community-message-send-row button { min-height: 42px; }
 }
+.community-inbox { display: grid; gap: 12px; align-content: start; width: 100%; min-width: 0; }
+.community-inbox-tabs { display: flex; gap: 8px; }
+.community-inbox-tabs button { border: 1px solid rgb(35 48 104 / 17%); border-radius: 6px; padding: 7px 14px; background: #fbfaf8; color: #233068; font: inherit; cursor: pointer; }
+.community-inbox-tabs button[aria-pressed='true'] { background: #233068; color: #fff; }
+.community-presence { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; color: #615d59; font-size: .74rem; }
+.community-presence::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.community-presence[data-status='online'] { color: #226045; }
+.community-message-entry[data-direction='incoming'] { align-self: flex-start; }
+.community-message-entry[data-direction='incoming'] p { border-radius: 2px 9px 9px 9px; background: #fff; }
+.community-message-entry[data-direction='incoming'] time { text-align: left; }

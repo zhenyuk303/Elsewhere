@@ -4,9 +4,10 @@ import type { CommunityPost } from './communityData'
 import type { CommunityContact } from './communitySocial'
 import { CommunityAvatar } from './CommunityAvatar'
 import { CommunityIcon } from './CommunityIcon'
+import { PresenceBadge } from './CommunityRealtime'
 import './community-social.css'
 
-export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, loading, error, onFollow, onMessage, onPost, onDismiss }: {
+export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, loading, error, livePeer, onFollow, onMessage, onPost, onDismiss }: {
   contact: CommunityContact
   anchor: HTMLButtonElement
   posts: CommunityPost[]
@@ -14,6 +15,7 @@ export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, 
   followed: boolean
   loading: boolean
   error: string
+  livePeer?: number
   onFollow: () => void
   onMessage?: () => void
   onPost: (postId: string) => void
@@ -31,11 +33,13 @@ export function CommunityAuthorProfile({ contact, anchor, posts, own, followed, 
       <header className="community-profile-head">
         <CommunityAvatar contact={contact} className="community-author-avatar" />
         <h2 id={heading}>{contact.name}</h2>
+        {livePeer !== undefined && <PresenceBadge peer={livePeer} />}
         {!own && <div className="community-profile-actions">
           <button type="button" className="community-follow" data-followed={followed} disabled={loading} onClick={onFollow}>
             {followed ? 'Unfollow' : 'Follow'}
           </button>
-          {followed && onMessage && <button type="button" className="community-message-author" disabled={loading} onClick={() => close(onMessage)}>Message</button>}
+          {(followed || livePeer !== undefined) && onMessage &&
+            <button type="button" className="community-message-author" disabled={loading} onClick={() => close(onMessage)}>Message</button>}
         </div>}
         {error && <p className="community-social-error" role="status">{error}</p>}
       </header>

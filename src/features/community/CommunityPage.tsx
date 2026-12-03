@@ -7,6 +7,8 @@ import { CommunityAssistantResults } from './CommunityAssistantResults'
 import { CommunityComposer } from './CommunityComposer'
 import { CommunityIcon } from './CommunityIcon'
 import { CommunityMessages } from './CommunityMessages'
+import { CommunityDirectInbox } from './CommunityDirectInbox'
+import { directChatRoute, updateDirectChatRoute, type DirectContact } from './communityDirectApi'
 import type { CommunityMessagesRepository } from './communityMessagesData'
 import { CommunityPostCard, CommunityPostReader, formatCommunityDate } from './CommunityPost'
 import { communityRepository, type CommunityDraft,
@@ -58,7 +60,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   messagesRepository, previewPosts = noSeedPosts, persistent = false }: CommunityPageProps) {
   const store = persistent ? serverCommunity : repository
   const seedPosts = persistent ? noSeedPosts : previewPosts
-  const [section, setSection] = useState<Section>('feed')
+  const [section, setSection] = useState<Section>(() => persistent && directChatRoute().open ? 'messages' : 'feed')
   const [library, setLibrary] = useState(emptyLibrary)
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState<{ start: number }>()
@@ -77,6 +79,11 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const [composer, setComposer] = useState<{ anchor: HTMLButtonElement; draft?: CommunityDraft }>()
   const [authorProfile, setAuthorProfile] = useState<{ post: CommunityPost; anchor: HTMLButtonElement; posts?: FeedPost[]; error?: string }>()
   const [messageContactId, setMessageContactId] = useState<string>()
+  const [directContact, setDirectContact] = useState<DirectContact>()
+  const [inbox, setInbox] = useState<'chats' | 'notes'>('chats')
+  useEffect(() => {
+    if (persistent) updateDirectChatRoute(section === 'messages' && inbox === 'chats')
+  }, [persistent, section, inbox])
   const [social, setSocial] = useState(emptySocial)
   const [socialLoading, setSocialLoading] = useState(true)
   const [commentsLoading, setCommentsLoading] = useState(false)
@@ -190,6 +197,8 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const profileContact = authorProfile && communityAuthor(authorProfile.post)
   const profileId = profileContact?.id
   const profileFollowed = !!profileContact && social.following.some(contact => contact.id === profileContact.id)
+  const profilePeer = persistent && profileId?.startsWith('account:') && authorProfile?.post.ownerId !== ownerId
+    ? authorProfile?.post.ownerId ?? undefined : undefined
   const label = section === 'feed' ? 'Community' : sections.find(option => option.id === section)?.label
 
   useEffect(() => {
@@ -307,8 +316,15 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   }
 
   function messageAuthor() {
-    if (!profileContact || !profileFollowed) return
-    setMessageContactId(profileContact.id)
+    if (!profileContact) return
+    if (profilePeer !== undefined) {
+      setDirectContact({ id: profilePeer, name: profileContact.name })
+      setInbox('chats')
+    } else {
+      if (!profileFollowed) return
+      setMessageContactId(profileContact.id)
+      setInbox('notes')
+    }
     setAssistantOpen(false)
     setSection('messages')
     setReading(undefined)
@@ -373,8 +389,18 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
       ))}
     </nav>
     <div className={showAssistant ? 'community-workspace community-workspace--with-assistant' : 'community-workspace'}>
-      {section === 'messages' ? <CommunityMessages ownerId={ownerId} followed={persistent ? social.following.filter(contact => !contact.id.startsWith('account:')) : social.following} initialContactId={messageContactId}
-        repository={messagesRepository ?? (persistent ? serverEditorialMessages : undefined)} /> : (
+      {section === 'messages' ? persistent ? (
+        <div className="community-inbox">
+          <div className="community-inbox-tabs" role="group" aria-label="Message views">
+            <button type="button" aria-pressed={inbox === 'chats'} onClick={() => setInbox('chats')}>Chats</button>
+            <button type="button" aria-pressed={inbox === 'notes'} onClick={() => setInbox('notes')}>Private notes</button>
+          </div>
+          {inbox === 'chats' ? <CommunityDirectInbox ownerId={ownerId} key={directContact?.id} initial={directContact} /> :
+            <CommunityMessages ownerId={ownerId} followed={social.following.filter(contact => contact.id.startsWith('sample:'))}
+              initialContactId={messageContactId} repository={messagesRepository ?? serverEditorialMessages} />}
+        </div>
+      ) : <CommunityMessages ownerId={ownerId} followed={social.following} initialContactId={messageContactId}
+        repository={messagesRepository} /> : (
         <>
           {(section === 'feed' || section === 'mine') && (
             <div className="community-toolbar">
@@ -493,7 +519,7 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     {authorProfile && profileContact && <CommunityAuthorProfile contact={profileContact} anchor={authorProfile.anchor}
       own={authorProfile.post.ownerId === ownerId} followed={profileFollowed} loading={socialLoading} error={socialError || authorProfile.error || ''}
       posts={authorProfile.posts ?? allPosts.filter(post => communityAuthor(post).id === profileContact.id)}
-      onFollow={() => void toggleFollow()} onMessage={persistent && profileContact.id.startsWith('account:') ? undefined : messageAuthor}
+      livePeer={profilePeer} onFollow={() => void toggleFollow()} onMessage={messageAuthor}
       onPost={id => { if (reading) void openRelated(id, reading.anchor) }}
       onDismiss={() => setAuthorProfile(undefined)} />}
     {composer && <CommunityComposer ownerId={ownerId} anchor={composer.anchor} draft={composer.draft} repository={store} persistent={persistent}

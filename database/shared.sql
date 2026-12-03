@@ -172,6 +172,20 @@ CREATE TABLE IF NOT EXISTS community_follows (
   CONSTRAINT fk_community_follow_author FOREIGN KEY (followed_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS community_direct_messages (
+  seq BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  sender_id BIGINT NOT NULL,
+  recipient_id BIGINT NOT NULL,
+  client_id CHAR(36) NOT NULL,
+  body TEXT NOT NULL,
+  sent_at TIMESTAMP(3) NOT NULL,
+  UNIQUE KEY uq_direct_message_retry (sender_id, client_id),
+  INDEX idx_direct_message_thread (sender_id, recipient_id, seq),
+  INDEX idx_direct_message_recipient (recipient_id, seq),
+  CONSTRAINT fk_direct_message_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_direct_message_recipient FOREIGN KEY (recipient_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS community_editorial_authors (
   id VARCHAR(160) NOT NULL PRIMARY KEY,
   name VARCHAR(120) NOT NULL,

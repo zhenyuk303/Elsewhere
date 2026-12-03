@@ -115,6 +115,7 @@ function selectFootprintFilter(filter: 'Province' | 'Theme', option: string) {
 
 describe('App', () => {
   beforeEach(() => {
+    vi.stubGlobal('WebSocket', undefined)
     vi.clearAllMocks()
     window.history.replaceState(null, '', '/')
     mockedCurrentUser.mockResolvedValue(null)

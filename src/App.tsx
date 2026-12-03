@@ -29,6 +29,8 @@ import {
 } from './features/home/homeIntro'
 import { RunwayTransition } from './features/transition/RunwayTransition'
 import { AiTravelPlanner } from './features/planner/AiTravelPlanner'
+import { CommunityRealtime } from './features/community/CommunityRealtime'
+import { directChatRoute, updateDirectChatRoute } from './features/community/communityDirectApi'
 
 type ActiveHomePhase = Exclude<HomePhase, 'primed'>
 type HomeRoute =
@@ -134,6 +136,7 @@ export function App() {
   const [oauthSucceeded] = useState(
     () => new URLSearchParams(window.location.search).get('oauth') === 'success',
   )
+  const [resumeDirectChat] = useState(() => directChatRoute().open)
 
   useEffect(() => {
     const prepareFirstImage = () => {
@@ -150,13 +153,14 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!oauthSucceeded) return
+    if (!oauthSucceeded && !resumeDirectChat) return
 
     let active = true
     const revision = signInRevision.current
     currentUser().then((restored) => {
       if (active && restored && revision === signInRevision.current) {
         setUser(restored)
+        if (resumeDirectChat) setRoute({ page: 'community' })
         dispatch({
           type: 'restore-oauth',
           reducedMotion: prefersReducedMotion(),
@@ -164,7 +168,11 @@ export function App() {
       }
     })
     return () => { active = false }
-  }, [oauthSucceeded])
+  }, [oauthSucceeded, resumeDirectChat])
+
+  useEffect(() => {
+    if (screen.view === 'home' && route.page !== 'community') updateDirectChatRoute(false)
+  }, [screen.view, route.page])
 
   useEffect(() => {
     if (!oauthError && !oauthSucceeded) return
@@ -251,6 +259,7 @@ export function App() {
     setAuthMode('login')
     setRoute({ page: 'home' })
     setUser(null)
+    updateDirectChatRoute(false)
     dispatch({ type: 'return-to-auth' })
     try {
       await logout()
@@ -262,7 +271,7 @@ export function App() {
   }, [])
 
   return (
-    <>
+    <CommunityRealtime ownerId={user?.id}>
       {screen.view !== 'auth' ? (
         <HomePage
           phase={screen.homePhase}
@@ -317,6 +326,6 @@ export function App() {
           ) : null}
         </main>
       ) : null}
-    </>
+    </CommunityRealtime>
   )
 }
