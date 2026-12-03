@@ -21,7 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/auth")
 public class AuthController {
     static final String COOKIE = "elsewhere_session";
-    private static final java.util.regex.Pattern USERNAME_KEY = java.util.regex.Pattern.compile("[a-z0-9_.-]{2,30}");
+    private static final java.util.regex.Pattern USERNAME_KEY = java.util.regex.Pattern.compile(AuthService.USERNAME_PATTERN);
     private final AuthService auth;
     private final AuthCookies cookies;
     private final LoginAttempts attempts;
@@ -33,7 +33,7 @@ public class AuthController {
     }
 
     public record RegisterRequest(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9_.-]{2,30}", message = "Use 2–30 letters, numbers, dots, underscores or hyphens") String username,
+            @NotBlank @Pattern(regexp = AuthService.USERNAME_PATTERN, message = AuthService.USERNAME_FORMAT_MESSAGE) String username,
             String password,
             @AssertTrue(message = "Please accept the terms to continue") boolean agreementAccepted) {
         @Override

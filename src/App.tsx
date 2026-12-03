@@ -275,6 +275,10 @@ export function App() {
       {screen.view !== 'auth' ? (
         <HomePage
           phase={screen.homePhase}
+          user={user}
+          onUsernameChange={updated => setUser(current => current?.id === updated.id
+            ? { ...current, username: updated.username }
+            : current)}
           onLogout={handleLogout}
           onOpenFootprints={user ? openFootprints : undefined}
           onOpenGuides={user ? openGuides : undefined}

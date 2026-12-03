@@ -93,6 +93,10 @@ function switchToSignup() {
 
 async function renderAuthenticatedHomepage() {
   render(<App />)
+  await submitLogin()
+}
+
+async function submitLogin() {
   fillValidLoginForm()
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Login' }))
@@ -144,7 +148,7 @@ describe('App', () => {
   })
 
   it('always opens on Login even when a server session could be restored', async () => {
-    mockedCurrentUser.mockResolvedValueOnce({ id: 1, username: 'traveler' })
+    mockedCurrentUser.mockResolvedValue({ id: 1, username: 'traveler' })
     await act(async () => {
       render(<App />)
       await Promise.resolve()
@@ -208,7 +212,9 @@ describe('App', () => {
 
   it('restores the Homepage only after a successful OAuth callback', async () => {
     window.history.replaceState(null, '', '/?oauth=success')
-    mockedCurrentUser.mockResolvedValueOnce({ id: 1, username: 'traveler' })
+    const avatarUrl = '/api/profile/avatar?v=oauth-avatar'
+    const account = { id: 1, username: 'traveler', avatarUrl }
+    mockedCurrentUser.mockResolvedValueOnce(account)
 
     await act(async () => {
       render(<App />)
@@ -222,6 +228,11 @@ describe('App', () => {
     )
     expect(screen.queryByTestId('runway-transition')).not.toBeInTheDocument()
     expect(window.location.search).toBe('')
+
+    act(() => vi.advanceTimersByTime(HOME_GALLERY_MS + HOME_LIFT_MS))
+    expect(screen.getByRole('button', { name: 'User profile' }).querySelector('img'))
+      .toHaveAttribute('src', avatarUrl)
+    expect(screen.queryByRole('dialog', { name: 'Personal profile' })).not.toBeInTheDocument()
   })
 
   it('switches only the left panel and preserves the carousel node and phase', () => {
@@ -873,6 +884,22 @@ describe('App', () => {
     expect(
       screen.queryByRole('heading', { name: 'FIND YOUR ELSEWHERE' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows a saved avatar after signing back in with the profile card closed', async () => {
+    await renderAuthenticatedHomepage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'User profile' }))
+    await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' })))
+
+    const avatarUrl = '/api/profile/avatar?v=saved-avatar'
+    const account = { id: 1, username: 'traveler', avatarUrl }
+    mockedAuthenticate.mockResolvedValueOnce(account)
+    await submitLogin()
+
+    expect(screen.getByRole('button', { name: 'User profile' }).querySelector('img'))
+      .toHaveAttribute('src', avatarUrl)
+    expect(screen.queryByRole('dialog', { name: 'Personal profile' })).not.toBeInTheDocument()
   })
 
   it('returns to Login when backend logout cleanup fails', async () => {

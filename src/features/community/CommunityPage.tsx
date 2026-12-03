@@ -97,6 +97,8 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const postGrid = useRef<HTMLDivElement>(null)
   const pendingLikes = useRef(new Map<string, Promise<boolean>>())
   const initialLoading = loading && !refresh
+  const feedBusy = loading || feed.pending || (persistent && !activityReady)
+  const awaitingPostPage = persistent ? feedBusy : initialLoading
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -161,10 +163,10 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   }, [showAssistant])
 
   useLayoutEffect(() => {
-    if (initialLoading || section !== 'feed') return
+    if (awaitingPostPage || (section !== 'feed' && section !== 'mine') || !postGrid.current) return
     if (scroll.current) scroll.current.scrollTop = 0
     return animateCardEntrance(postGrid.current)
-  }, [initialLoading, section, feedBatch])
+  }, [awaitingPostPage, section, feedBatch])
 
   const allPosts = [...(persistent ? feed.posts : library.posts), ...seedPosts]
   const liked = new Set([...library.likedIds, ...feed.posts.filter(post => post.liked).map(post => post.id)])
@@ -174,7 +176,6 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
     : section === 'likes' ? allPosts.filter(post => liked.has(post.id))
     : section === 'search' ? (query.trim() ? allPosts.filter(post => matchesPost(post, query)) : [])
     : allPosts
-  const feedBusy = loading || feed.pending || (persistent && !activityReady)
   const displayed = persistent ? visible
     : section === 'feed' ? visible.slice(feedBatch.start, feedBatch.start + postPageSize) : visible.slice(0, postLimit)
   const currentPostId = persistent ? reading?.id : undefined

@@ -1,4 +1,4 @@
-export type AuthUser = { id: number; username: string }
+export type AuthUser = { id: number; username: string; avatarUrl?: string | null }
 
 async function request(path: string, options?: RequestInit): Promise<AuthUser | null> {
   let response: Response

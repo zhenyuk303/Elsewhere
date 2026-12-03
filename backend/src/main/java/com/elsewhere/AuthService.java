@@ -1,8 +1,11 @@
 package com.elsewhere;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Base64;
@@ -21,9 +24,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
-    public record User(long id, String username) {}
+    public record User(long id, String username, @JsonInclude(JsonInclude.Include.NON_NULL) String avatarUrl) {
+        public User(long id, String username) {
+            this(id, username, null);
+        }
+    }
     public record SignedIn(User user, String token) {}
 
+    static final String USERNAME_PATTERN = "[A-Za-z0-9_.-]{2,30}";
+    static final String USERNAME_FORMAT_MESSAGE = "Use 2–30 letters, numbers, dots, underscores or hyphens";
+    private static final Pattern VALID_USERNAME = Pattern.compile(USERNAME_PATTERN);
     private final JdbcTemplate jdbc;
     private static final String EDITORIAL_USERNAME_PREFIX = "editorial:";
     private static final Pattern REGISTRATION_PASSWORD =
@@ -53,13 +63,28 @@ public class AuthService {
         return createSession(findByKey(key).orElseThrow(), previousToken);
     }
 
+    User renameUsername(User user, String username) {
+        String clean = username == null ? "" : username.trim();
+        if (!VALID_USERNAME.matcher(clean).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, USERNAME_FORMAT_MESSAGE);
+        }
+        try {
+            jdbc.update("UPDATE users SET username=?, username_key=? WHERE id=?",
+                    clean, clean.toLowerCase(Locale.ROOT), user.id());
+        } catch (DuplicateKeyException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username is already taken");
+        }
+        return new User(user.id(), clean, user.avatarUrl());
+    }
+
     @Transactional
     public SignedIn login(String usernameKey, String password, String previousToken) {
         var credentials = jdbc.query("""
-                SELECT u.id, u.username, u.password_hash FROM users u
+                SELECT u.id, u.username, u.password_hash, avatar.version AS avatar_version
+                FROM users u LEFT JOIN user_profile_avatars avatar ON avatar.user_id = u.id
                 WHERE u.username_key = ?
                   AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
-                """, (rs, row) -> new Credentials(new User(rs.getLong(1), rs.getString(2)), rs.getString(3)),
+                """, (rs, row) -> new Credentials(readUserWithAvatar(rs), rs.getString("password_hash")),
                 usernameKey).stream().findFirst().orElse(null);
         boolean validInput = password != null && !password.isBlank()
                 && password.length() <= 72 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
@@ -86,10 +111,13 @@ public class AuthService {
 
     public User requireUser(String token) {
         if (token == null || token.isBlank()) throw unauthorized();
-        return jdbc.query("SELECT u.id, u.username FROM auth_sessions s JOIN users u ON u.id = s.user_id "
-                        + "WHERE s.token_hash = ? AND s.expires_at > ? "
-                        + "AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)",
-                (rs, row) -> new User(rs.getLong(1), rs.getString(2)), tokenHash(token), Timestamp.from(Instant.now()))
+        return jdbc.query("""
+                SELECT u.id, u.username, avatar.version AS avatar_version
+                FROM auth_sessions s JOIN users u ON u.id = s.user_id
+                LEFT JOIN user_profile_avatars avatar ON avatar.user_id = u.id
+                WHERE s.token_hash = ? AND s.expires_at > ?
+                  AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
+                """, (rs, row) -> readUserWithAvatar(rs), tokenHash(token), Timestamp.from(Instant.now()))
                 .stream().findFirst().orElseThrow(AuthService::unauthorized);
     }
 
@@ -100,9 +128,12 @@ public class AuthService {
 
     @Transactional
     public SignedIn loginExternal(String provider, String appId, String providerUserId, String previousToken) {
-        User user = jdbc.query("SELECT u.id, u.username FROM oauth_identities i JOIN users u ON u.id = i.user_id "
-                        + "WHERE i.provider = ? AND i.app_id = ? AND i.provider_user_id = ?",
-                (rs, row) -> new User(rs.getLong(1), rs.getString(2)), provider, appId, providerUserId)
+        User user = jdbc.query("""
+                SELECT u.id, u.username, avatar.version AS avatar_version
+                FROM oauth_identities i JOIN users u ON u.id = i.user_id
+                LEFT JOIN user_profile_avatars avatar ON avatar.user_id = u.id
+                WHERE i.provider = ? AND i.app_id = ? AND i.provider_user_id = ?
+                """, (rs, row) -> readUserWithAvatar(rs), provider, appId, providerUserId)
                 .stream().findFirst().orElseGet(() -> createExternalUser(provider, appId, providerUserId));
         if (Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM community_editorial_author_accounts WHERE user_id=?)", Boolean.class, user.id()))) {
@@ -145,6 +176,11 @@ public class AuthService {
     private Optional<User> findByKey(String key) {
         return jdbc.query("SELECT id, username FROM users WHERE username_key = ?",
                 (rs, row) -> new User(rs.getLong(1), rs.getString(2)), key).stream().findFirst();
+    }
+
+    private static User readUserWithAvatar(ResultSet row) throws SQLException {
+        return new User(row.getLong("id"), row.getString("username"),
+                AccountProfile.avatarPath(row.getString("avatar_version")));
     }
 
     private SignedIn createSession(User user, String previousToken) {

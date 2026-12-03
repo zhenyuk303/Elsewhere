@@ -7,21 +7,21 @@ import { loadEnv, type Plugin } from 'vite'
 
 const backend = process.env.BACKEND_URL ?? 'http://localhost:8080'
 
-function localFootprints(directory: string, account: string, thumbnails: string): Plugin {
+function localFootprints(directory: string, ownerId: number, thumbnails: string): Plugin {
   return {
     name: 'local-footprints',
     configureServer(server) {
       server.middlewares.use('/api/local-footprints', async (request, response) => {
         response.setHeader('Cache-Control', 'private, no-store')
-        if (request.method !== 'GET' || !directory || !account || !request.headers.cookie) {
+        if (request.method !== 'GET' || !directory || !Number.isSafeInteger(ownerId) || ownerId < 1 || !request.headers.cookie) {
           response.writeHead(404).end()
           return
         }
 
         try {
           const session = await fetch(`${backend}/api/auth/me`, { headers: { cookie: request.headers.cookie } })
-          const user = session.ok ? await session.json() as { id: number; username: string } : null
-          if (user?.username !== account) {
+          const user = session.ok ? await session.json() as { id: number } : null
+          if (user?.id !== ownerId) {
             response.writeHead(404).end()
             return
           }
@@ -59,10 +59,11 @@ function localFootprints(directory: string, account: string, thumbnails: string)
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'FOOTPRINTS_LOCAL_')
+  const ownerId = /^[1-9][0-9]*$/.test(env.FOOTPRINTS_LOCAL_OWNER_ID ?? '') ? Number(env.FOOTPRINTS_LOCAL_OWNER_ID) : 0
   return {
     plugins: [
       react(),
-      localFootprints(env.FOOTPRINTS_LOCAL_DIRECTORY ?? '', env.FOOTPRINTS_LOCAL_USERNAME ?? '', env.FOOTPRINTS_LOCAL_THUMBNAILS ?? ''),
+      localFootprints(env.FOOTPRINTS_LOCAL_DIRECTORY ?? '', ownerId, env.FOOTPRINTS_LOCAL_THUMBNAILS ?? ''),
     ],
     server: {
       proxy: { '/api': { target: backend, ws: true }, '/_AMapService': backend },

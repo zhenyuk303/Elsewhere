@@ -254,16 +254,55 @@ describe('HomePage', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('keeps the personal homepage action reserved and closes its menu', () => {
+  it('keeps the same menu surface through quick close and reopen', () => {
     renderHomePage()
-    const initialUrl = window.location.href
+    const profile = screen.getByRole('button', { name: 'User profile' })
+    fireEvent.click(profile)
+    const menu = screen.getByRole('menu')
 
-    fireEvent.click(screen.getByRole('button', { name: 'User profile' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Personal homepage' }))
+    fireEvent.click(profile)
+    expect(menu).toBeInTheDocument()
+    expect(menu).toHaveAttribute('inert')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    fireEvent.click(profile)
+    expect(screen.getByRole('menu')).toBe(menu)
+    expect(menu).not.toHaveAttribute('inert')
+  })
+
+  it('opens account statistics over the current page and restores focus on close', async () => {
+    const user = { id: 17, username: 'Travel Writer' }
+    const onReturnHome = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      username: user.username,
+      avatarUrl: null,
+      stats: { footprints: 12, guides: 6, posts: 3, likesGiven: 19, followers: 4, following: 5, likesReceived: 27 },
+    })))
+    render(<HomePage phase="ready" onLogout={vi.fn()} onReturnHome={onReturnHome} user={user}
+      community={<p>Community feed preview</p>} />)
+    const profile = screen.getByRole('button', { name: 'User profile' })
+
+    fireEvent.click(profile)
+    const menu = screen.getByRole('menu')
+    await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Personal homepage' })) })
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(window.location.href).toBe(initialUrl)
-    expect(screen.getByRole('button', { name: 'User profile' })).toHaveFocus()
+    expect(menu).toHaveAttribute('hidden')
+    const panel = screen.getByRole('dialog', { name: 'Personal profile' })
+    expect(profile.parentElement).toContainElement(panel)
+    expect(panel).not.toHaveAttribute('open')
+    const card = within(panel)
+    expect(card.getByText('Travel Writer')).toBeVisible()
+    expect(card.getByText('Posts liked')).toBeVisible()
+    expect(card.getByText('19')).toBeVisible()
+    expect(card.getByText('Total likes received')).toBeVisible()
+    expect(card.getByText('27')).toBeVisible()
+    expect(onReturnHome).not.toHaveBeenCalled()
+    expect(screen.getByText('Community feed preview')).toBeInTheDocument()
+
+    fireEvent.click(card.getByRole('button', { name: 'Close personal profile' }))
+    expect(screen.queryByRole('dialog', { name: 'Personal profile' })).not.toBeInTheDocument()
+    expect(profile).toHaveFocus()
   })
 
   it('dismisses the profile menu outside and with Escape', () => {

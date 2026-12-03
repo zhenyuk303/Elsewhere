@@ -224,7 +224,7 @@ Use the wheel, drag the photos, or press the arrow keys to browse an endless loo
 
 The gallery uses derived WebP thumbnails stored in `public/images/footprint-thumbs`. If the login carousel assets change, run `node scripts/generate-footprint-thumbnails.mjs` from this directory with FFmpeg installed and verify the one-to-one asset pairing. This command does not replace the login carousel files.
 
-In local development, set `FOOTPRINTS_LOCAL_DIRECTORY` and `FOOTPRINTS_LOCAL_USERNAME` in `.env.local` to use a private folder of province-named JPGs for that account. The dev server checks the active session before serving the directory listing or an image. The files stay outside the production bundle.
+In local development, set `FOOTPRINTS_LOCAL_DIRECTORY` and `FOOTPRINTS_LOCAL_OWNER_ID` in `.env.local` to use a private folder of province-named JPGs for one account. Sign in as the owner and read its numeric `id` from `/api/auth/me` when migrating a previous `FOOTPRINTS_LOCAL_USERNAME` setting. The dev server checks the session's account ID before serving the directory listing or an image. The files stay outside the production bundle.
 
 Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs <photo-folder> <thumbnail-folder>` and set `FOOTPRINTS_LOCAL_THUMBNAILS` to the destination in `.env.local`. Use a destination outside the project and rerun the command when its source photos change.
 

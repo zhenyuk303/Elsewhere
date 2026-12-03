@@ -8,8 +8,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import type { AuthUser } from '../auth/authApi'
 import { BrandLogo } from '../brand/BrandLogo'
-import { usePopupPullout } from '../transition/usePopupPullout'
+import { AccountProfileCard } from './AccountProfileCard'
 import {
   HOME_ACTION_DELAY_MS,
   HOME_CONTENT_DELAY_MS,
@@ -40,6 +41,8 @@ type Page = 'home' | 'footprints' | 'guides' | 'community'
 
 type HomePageProps = {
   phase: HomePhase
+  user?: AuthUser | null
+  onUsernameChange?: (user: AuthUser) => void
   onLogout: () => Promise<void>
   onOpenFootprints?: () => void
   onOpenGuides?: () => void
@@ -114,15 +117,15 @@ function HomepageMarquee({ phase }: { phase: HomePhase }) {
 }
 
 export function HomePage({
-  phase, onLogout, onOpenFootprints, onOpenGuides, onOpenCommunity, onReturnHome, footprints, guides, planner, community,
+  phase, user, onUsernameChange, onLogout, onOpenFootprints, onOpenGuides, onOpenCommunity, onReturnHome, footprints, guides, planner, community,
 }: HomePageProps) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false)
+  const [profileCardOwner, setProfileCardOwner] = useState<number | null>(null)
+  const [accountAvatar, setAccountAvatar] = useState<{ ownerId: number; url: string | null } | null>(null)
   const [isLogoutPending, setIsLogoutPending] = useState(false)
   const [pendingPage, setPendingPage] = useState<Page | null>(null)
   const [arrivingPage, setArrivingPage] = useState<Page | null>(null)
   const profileMenuRef = useRef<HTMLDivElement>(null)
-  const profilePopupRef = useRef<HTMLDivElement>(null)
-  const showProfilePopup = usePopupPullout(isProfileMenuOpen, profilePopupRef)
   const profileButtonRef = useRef<HTMLButtonElement>(null)
   const logoutPendingRef = useRef(false)
   const menuFocusTargetRef = useRef<'first' | 'last'>('first')
@@ -137,6 +140,10 @@ export function HomePage({
   const isInteractive = phase === 'lifting' || phase === 'ready'
   const isHidden = phase === 'primed'
   const isInteractionLocked = !isInteractive
+  const isProfileCardOpen = isInteractive && user?.id === profileCardOwner
+  const avatarUrl = accountAvatar && accountAvatar.ownerId === user?.id
+    ? accountAvatar.url
+    : user?.avatarUrl
 
   useLayoutEffect(() => {
     if (isHidden || hasSubpage) return
@@ -208,7 +215,7 @@ export function HomePage({
       menuFocusTargetRef.current === 'last'
         ? menuItems.at(-1)
         : menuItems[0]
-    initialItem?.focus()
+    initialItem?.focus({ preventScroll: true })
 
     function handlePointerDown(event: PointerEvent) {
       if (
@@ -242,17 +249,22 @@ export function HomePage({
 
   function openProfileMenu(focusTarget: 'first' | 'last' = 'first') {
     if (!isInteractive) return
+    setProfileCardOwner(null)
     menuFocusTargetRef.current = focusTarget
     setIsProfileMenuOpen(true)
   }
 
   function closeProfileMenu(restoreFocus = false) {
     setIsProfileMenuOpen(false)
-    if (restoreFocus) profileButtonRef.current?.focus()
+    if (restoreFocus) profileButtonRef.current?.focus({ preventScroll: true })
   }
 
   function handleProfileClick() {
     if (!isInteractive) return
+    if (user && profileCardOwner === user.id) {
+      setProfileCardOwner(null)
+      return
+    }
     if (isProfileMenuOpen) {
       closeProfileMenu(true)
       return
@@ -353,41 +365,50 @@ export function HomePage({
               onClick={handleProfileClick}
               onKeyDown={handleProfileKeyDown}
             >
-              <ProfileIcon />
+              {user && avatarUrl ? <img src={avatarUrl} alt=""
+                onError={() => setAccountAvatar({ ownerId: user.id, url: null })} /> : <ProfileIcon />}
             </button>
-            {showProfilePopup ? (
-              <div
-                className="homepage-profile-menu"
-                id="homepage-profile-menu"
-                ref={profilePopupRef}
-                role="menu"
-                aria-label="User menu"
-                aria-hidden={!isProfileMenuOpen || undefined}
-                inert={!isProfileMenuOpen}
-                onKeyDown={handleMenuKeyDown}
+            {isInteractive && <div
+              className="homepage-profile-menu"
+              id="homepage-profile-menu"
+              role="menu"
+              aria-label="User menu"
+              aria-hidden={!isProfileMenuOpen || undefined}
+              inert={!isProfileMenuOpen}
+              hidden={isProfileCardOpen}
+              onKeyDown={handleMenuKeyDown}
+            >
+              <button
+                className="homepage-profile-menu-item"
+                type="button"
+                role="menuitem"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  closeProfileMenu(!user)
+                  if (user) setProfileCardOwner(user.id)
+                }}
               >
-                <button
-                  className="homepage-profile-menu-item"
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    closeProfileMenu(true)
-                    if (hasSubpage || isLeaving) returnHome()
-                  }}
-                >
-                  Personal homepage
-                </button>
-                <button
-                  className="homepage-profile-menu-item"
-                  type="button"
-                  role="menuitem"
-                  disabled={isLogoutPending}
-                  onClick={handleLogout}
-                >
-                  Log out
-                </button>
-              </div>
-            ) : null}
+                <span className="homepage-profile-menu-text">Personal homepage</span>
+              </button>
+              <button
+                className="homepage-profile-menu-item"
+                type="button"
+                role="menuitem"
+                disabled={isLogoutPending}
+                onClick={handleLogout}
+              >
+                <span className="homepage-profile-menu-text">Log out</span>
+              </button>
+            </div>}
+            {user && isProfileCardOpen && (
+              <AccountProfileCard username={user.username} anchor={profileButtonRef.current}
+                onAvatarChange={url => setAccountAvatar({ ownerId: user.id, url })}
+                onUsernameChange={onUsernameChange}
+                onDismiss={restoreFocus => {
+                  setProfileCardOwner(null)
+                  if (restoreFocus) profileButtonRef.current?.focus({ preventScroll: true })
+                }} />
+            )}
           </div>
         </nav>
 

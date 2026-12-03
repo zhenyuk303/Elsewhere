@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as cardEntrance from '../transition/animateCardEntrance'
 import { CommunityPage } from './CommunityPage'
 
 const firstId = '64f0edc4-8959-46f4-90e0-4c423169d3fc'
@@ -75,6 +76,39 @@ it('uses server cursors for editorial posts and cycles back to the beginning on 
   expect(await screen.findByRole('button', { name: 'Read Trip 1' })).toBeVisible()
   await waitFor(() => expect(refresh).toBeEnabled())
   expect(feedRequests).toBe(4)
+})
+
+it('animates Community and My posts cards when their first server page arrives', async () => {
+  const mine = { ...post(secondId, 'My travel note'), ownerId: 1 }
+  const next = { ...mine, id: 'f619d8a7-cfc7-4576-ae71-3c853d4dd6b0', title: 'My older travel note' }
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    const url = new URL(path, 'http://localhost')
+    if (url.pathname !== '/api/community/posts') return Response.json([])
+    if (url.searchParams.get('section') !== 'mine') {
+      return Response.json({ posts: [post(firstId, 'From the feed')], nextCursor: null })
+    }
+    return Response.json(url.searchParams.has('after')
+      ? { posts: [next], nextCursor: null }
+      : { posts: [mine], nextCursor: mine.id })
+  }))
+  const animate = vi.spyOn(cardEntrance, 'animateCardEntrance')
+  try {
+    render(<CommunityPage ownerId={1} username="Reader" persistent />)
+    const first = await screen.findByRole('button', { name: 'Read From the feed' })
+    expect(animate).toHaveBeenCalledTimes(1)
+    expect(animate).toHaveBeenLastCalledWith(first.closest('.community-post-grid'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'My posts' }))
+    const own = await screen.findByRole('button', { name: 'Read My travel note' })
+    expect(animate).toHaveBeenCalledTimes(2)
+    expect(animate).toHaveBeenLastCalledWith(own.closest('.community-post-grid'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more posts' }))
+    expect(await screen.findByRole('button', { name: 'Read My older travel note' })).toBeVisible()
+    expect(animate).toHaveBeenCalledTimes(2)
+  } finally {
+    animate.mockRestore()
+  }
 })
 
 it('uses the server feed for search and carries the cursor into the next request', async () => {

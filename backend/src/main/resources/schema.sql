@@ -6,6 +6,13 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP(3) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_profile_avatars (
+  user_id BIGINT NOT NULL PRIMARY KEY,
+  version CHAR(36) NOT NULL,
+  image_data MEDIUMBLOB NOT NULL,
+  CONSTRAINT fk_profile_avatar_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS auth_sessions (
   token_hash VARCHAR(64) PRIMARY KEY,
   user_id BIGINT NOT NULL,
