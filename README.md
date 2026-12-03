@@ -159,7 +159,7 @@ The frontend calls `POST /api/auth/oauth/{github|google}/start`, receives a prov
 
 ## Quality checks
 
-Footprints now use authenticated MySQL-backed APIs for listing, adding, editing, deleting, and photo retrieval. Existing browser records are imported on opening the journal with source-ID deduplication. See [the backend completion report](docs/backend-completion.md) for the schema, API contract, H2 migration, startup details, and verification results. To preview on another backend port, set `BACKEND_URL` before running Vite.
+Footprints use authenticated MySQL-backed APIs for listing, adding, editing, deleting, and photo retrieval. New private albums start empty. An untouched bundled template is hidden from the album without deleting it. Edited template records and user uploads are still shown. Existing browser records are imported on opening the journal with source-ID deduplication. See [the backend completion report](docs/backend-completion.md) for the schema, API contract, H2 migration, startup details, and verification results. To preview on another backend port, set `BACKEND_URL` before running Vite.
 
 ```bash
 npm test -- --run

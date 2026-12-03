@@ -1,4 +1,4 @@
-import { serverFootprints } from '../footprints/footprintsApi'
+import { listFootprintShareSources } from '../footprints/footprintsApi'
 import { listSavedGuides } from '../guides/guidesApi'
 import { newTravelId, prepareTravelPhotos, travelRequest } from '../travel/travelApi'
 import { communityRepository, type CommunityAttachment, type CommunityDraft,
@@ -130,7 +130,7 @@ export const serverCommunity = {
   },
 
   async listSources(ownerId: number) {
-    const [guides, footprints] = await Promise.allSettled([listSavedGuides(), serverFootprints.list(ownerId)])
+    const [guides, footprints] = await Promise.allSettled([listSavedGuides(), listFootprintShareSources(ownerId)])
     const unavailable: CommunityAttachment['kind'][] = []
     if (guides.status === 'rejected') unavailable.push('guide')
     if (footprints.status === 'rejected') unavailable.push('footprint')

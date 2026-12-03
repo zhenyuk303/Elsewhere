@@ -63,7 +63,9 @@ class FootprintFlowTest {
         Cookie owner = account("fp_owner");
         Cookie other = account("fp_other");
         mvc.perform(get("/api/footprints")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(34));
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(0));
+        long ownerId = auth.requireUser(owner.getValue()).id();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM footprints WHERE user_id=?", Integer.class, ownerId)).isZero();
         String image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=";
         var response = mvc.perform(post("/api/footprints").cookie(owner).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsBytes(draft(image))))
@@ -75,6 +77,9 @@ class FootprintFlowTest {
                 .andExpect(content().bytes(Base64.getDecoder().decode(image.split(",")[1])))
                 .andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(get(path).cookie(other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/footprints").cookie(other)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(put("/api/footprints/{id}", id).cookie(other).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(draft(image)))).andExpect(status().isNotFound());
         mvc.perform(put("/api/footprints/{id}", id).cookie(owner).contentType(MediaType.APPLICATION_JSON)
@@ -82,7 +87,43 @@ class FootprintFlowTest {
         mvc.perform(delete("/api/footprints/{id}", id).cookie(other)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/footprints/{id}", id).cookie(owner)).andExpect(status().isNoContent());
         mvc.perform(get(path).cookie(owner)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(34));
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void hidesOriginalTemplatesButKeepsModifiedTemplatesAndTheirStoredRows() throws Exception {
+        Cookie owner = account("fp_old_templates");
+        long ownerId = auth.requireUser(owner.getValue()).id();
+        String anhui = "/images/carousel/%E5%AE%89%E5%BE%BD.webp";
+        String beijing = "/images/carousel/%E5%8C%97%E4%BA%AC.webp";
+        String tianjin = "/images/carousel/%E5%A4%A9%E6%B4%A5.webp";
+        String original = insertTemplate(ownerId, "Anhui", anhui);
+        String annotated = insertTemplate(ownerId, "Beijing", beijing);
+        String replaced = insertTemplate(ownerId, "Tianjin", tianjin);
+        jdbc.update("UPDATE footprints SET note=? WHERE id=?", "A personal note", annotated);
+        byte[] data = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=");
+        jdbc.update("UPDATE footprints SET image_path=NULL,image_data=?,image_type='image/png' WHERE id=?", data, replaced);
+
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(annotated, replaced)));
+        mvc.perform(get("/api/footprints/{id}/image", replaced).cookie(owner))
+                .andExpect(status().isOk()).andExpect(content().bytes(data));
+        mvc.perform(get("/api/footprints/{id}", original).cookie(owner)).andExpect(status().isOk());
+        mvc.perform(get("/api/footprints/share-sources").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(original, annotated, replaced)));
+        mvc.perform(get("/api/footprints/share-sources").cookie(account("fp_other_sharer"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM footprints WHERE user_id=?", Integer.class, ownerId)).isEqualTo(3);
+    }
+
+    private String insertTemplate(long owner, String province, String path) {
+        String id = "seed:" + owner + ":" + province;
+        Timestamp time = Timestamp.from(Instant.parse("2026-01-01T00:00:00Z"));
+        jdbc.update("""
+                INSERT INTO footprints(id,user_id,province,city,note,themes,image_path,created_at,updated_at)
+                VALUES (?,?,?,'','','',?,?,?)
+                """, id, owner, province, path, time, time);
+        return id;
     }
 
     @Test
@@ -102,13 +143,33 @@ class FootprintFlowTest {
         byte[] payload = json.writeValueAsBytes(Map.of("records", List.of(legacy)));
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/api/footprints/import").cookie(owner).contentType(MediaType.APPLICATION_JSON).content(payload))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(35));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         }
         legacy.put("ownerId", ownerId + 1);
         mvc.perform(post("/api/footprints/import").cookie(owner).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("records", List.of(legacy))))).andExpect(status().isForbidden());
         var photos = mvc.perform(get("/api/footprints").cookie(owner)).andReturn();
-        assertThat(json.readTree(photos.getResponse().getContentAsString())).hasSize(35);
+        assertThat(json.readTree(photos.getResponse().getContentAsString())).hasSize(1);
+    }
+
+    @Test
+    void importsBrowserEditsEvenWithoutAnExistingTemplateAndSkipsOriginalBrowserTemplates() throws Exception {
+        Cookie owner = account("fp_import_seed_edits");
+        long ownerId = auth.requireUser(owner.getValue()).id();
+        String editedId = "seed:" + ownerId + ":Anhui";
+        var edited = new java.util.HashMap<>(draft("/images/carousel/%E5%AE%89%E5%BE%BD.webp"));
+        edited.put("ownerId", ownerId);
+        edited.put("id", editedId);
+        String templatePath = "/images/carousel/%E5%8C%97%E4%BA%AC.webp";
+        var untouched = Map.of("id", "seed:" + ownerId + ":Beijing", "ownerId", ownerId, "province", "Beijing",
+                "city", "", "date", "", "note", "", "themes", List.of(), "image", Map.of("src", templatePath));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/footprints/import").cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(Map.of("records", List.of(untouched, edited)))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                    .andExpect(jsonPath("$[0].id").value(editedId)).andExpect(jsonPath("$[0].note").value("A spring visit"));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM footprints WHERE user_id=?", Integer.class, ownerId)).isEqualTo(1);
     }
 
     @Test
@@ -140,7 +201,7 @@ class FootprintFlowTest {
             mvc.perform(finish(owner, upload)).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(upload))
                     .andExpect(jsonPath("$.image.src").value(imagePath)).andExpect(jsonPath("$.province").value("Anhui"));
         }
-        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(35));
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get(imagePath).cookie(owner)).andExpect(status().isOk()).andExpect(content().bytes(png));
         mvc.perform(get("/api/footprints/uploads/{id}", upload).cookie(owner)).andExpect(jsonPath("$.completed").value(true));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM footprint_upload_frames WHERE upload_id=?", Integer.class, upload)).isZero();
@@ -166,7 +227,7 @@ class FootprintFlowTest {
         mvc.perform(frame(correctHash, owner, 0, 0, size, size, invalidImage, hash)).andExpect(status().isOk());
         mvc.perform(finish(owner, correctHash)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Upload a valid JPEG, PNG, GIF or WebP photo"));
-        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(34));
+        mvc.perform(get("/api/footprints").cookie(owner)).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

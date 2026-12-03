@@ -138,20 +138,26 @@ async function migrateBrowserPhotos(ownerId: number) {
   // The server records each source ID transactionally, so retries cannot duplicate an import.
 }
 
+async function listPhotos(ownerId: number, path = '') {
+  await migrateBrowserPhotos(ownerId)
+  const [records, files] = await Promise.all([request<Footprint[]>(path), fetchLocalPhotoFiles(ownerId)])
+  const owned = records.filter(record => record.ownerId === ownerId)
+  if (!files?.length) return owned
+  const available = new Set(files)
+  return owned.map(record => {
+    const seed = footprintSeedImage(ownerId, record.id)
+    return seed && available.has(seed.file) && record.image.src === seed.bundled.src
+      ? { ...record, image: seed.local }
+      : record
+  })
+}
+
+export function listFootprintShareSources(ownerId: number) {
+  return listPhotos(ownerId, '/share-sources')
+}
+
 export const serverFootprints: FootprintsRepository = {
-  async list(ownerId) {
-    await migrateBrowserPhotos(ownerId)
-    const [records, files] = await Promise.all([request<Footprint[]>(), fetchLocalPhotoFiles(ownerId)])
-    if (!files?.length) return records
-    const available = new Set(files)
-    return records.map(record => {
-      if (record.ownerId !== ownerId) return record
-      const seed = footprintSeedImage(ownerId, record.id)
-      return seed && available.has(seed.file) && record.image.src === seed.bundled.src
-        ? { ...record, image: seed.local }
-        : record
-    })
-  },
+  list: listPhotos,
   async save(ownerId, draft, id, upload) {
     if (!id && upload) return saveFramed(draft, upload)
     const seed = id ? footprintSeedImage(ownerId, id) : undefined

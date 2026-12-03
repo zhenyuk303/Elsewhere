@@ -506,7 +506,7 @@ export function FootprintsPage({ ownerId, repository = serverFootprints }: {
             {loading ? 'Opening your photo journal…' : loadFailed ? <>
               <p>{loadError}</p>
               <button type="button" onClick={() => { setLoadFailed(false); setLoading(true); setAttempt(value => value + 1) }}>Try again</button>
-            </> : <>
+            </> : !photos.length ? <p>No footprints yet.</p> : <>
               <p>No footprints match these filters.</p>
               <button type="button" onClick={() => changeFilters(allFilters)}>Clear filters</button>
             </>}

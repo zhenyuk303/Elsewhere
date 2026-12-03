@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import jakarta.validation.Valid;
@@ -67,25 +68,31 @@ public class FootprintService {
 
     public FootprintService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    @Transactional
     public List<Photo> list(long owner) {
-        initialize(owner);
-        return jdbc.query("SELECT * FROM footprints WHERE user_id = ? ORDER BY created_at, id", this::map, owner);
+        return list(owner, false);
     }
 
-    private void initialize(long owner) {
-        // Serializes first access and imports for this account without blocking other accounts.
-        jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, owner);
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM footprint_libraries WHERE user_id = ?", Integer.class, owner) != 0) return;
-        jdbc.update("INSERT INTO footprint_libraries(user_id) VALUES (?)", owner);
-        PROVINCES.keySet().stream().sorted().forEach(province -> insert(owner, "seed:" + owner + ":" + province,
-                new Draft(new Image(bundled(province), bundled(province)), province, "", "", "", List.of())));
+    List<Photo> shareSources(long owner) {
+        return list(owner, true);
+    }
+
+    private List<Photo> list(long owner, boolean includeOriginalTemplates) {
+        return jdbc.query("""
+                SELECT id,user_id,province,city,photo_date,note,themes,image_path,
+                       image_data IS NOT NULL AS has_upload,created_at,updated_at
+                FROM footprints WHERE user_id=? ORDER BY created_at,id
+                """, (rs, row) -> {
+            Photo photo = map(rs, row);
+            boolean untouched = !includeOriginalTemplates && !rs.getBoolean("has_upload")
+                    && rs.getTimestamp("created_at").equals(rs.getTimestamp("updated_at"))
+                    && originalTemplate(photo.ownerId, photo.id, photo.image, photo.province, photo.city, photo.date, photo.note, photo.themes);
+            return untouched ? null : photo;
+        }, owner).stream().filter(Objects::nonNull).toList();
     }
 
     @Transactional
     public Photo create(long owner, Draft draft) {
         requireInlineImage(draft);
-        initialize(owner);
         return insert(owner, UUID.randomUUID().toString(), draft);
     }
 
@@ -93,7 +100,6 @@ public class FootprintService {
     public Photo createUploaded(long owner, String id, Draft draft, BinaryImage image) {
         if (draft.image != null) throw invalid("Specify either an upload ID or an inline image");
         if (!validUploadedImage(image)) throw invalid("Upload a valid JPEG, PNG, GIF or WebP photo");
-        initialize(owner);
         return insert(owner, id, draft, null, image);
     }
 
@@ -148,13 +154,19 @@ public class FootprintService {
 
     @Transactional
     public List<Photo> importLegacy(long owner, List<Legacy> records) {
-        initialize(owner);
+        // Serialize imports for this owner so a retried source ID cannot create another footprint.
+        jdbc.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class, owner);
         for (Legacy record : records) {
             if (record.ownerId != owner) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only import your own footprints");
             if (jdbc.queryForObject("SELECT COUNT(*) FROM footprint_imports WHERE user_id=? AND source_id=?", Integer.class, owner, record.id) != 0) continue;
-            String seedId = "seed:" + owner + ":" + record.province;
-            if (record.id.equals(seedId)) update(owner, seedId, record.draft());
-            else insert(owner, UUID.randomUUID().toString(), record.draft());
+            if (!originalTemplate(owner, record.id, record.image, record.province, record.city, record.date, record.note, record.themes)) {
+                String prefix = "seed:" + owner + ":";
+                boolean legacyTemplate = record.id.startsWith(prefix) && PROVINCES.containsKey(record.id.substring(prefix.length()));
+                if (!legacyTemplate) insert(owner, UUID.randomUUID().toString(), record.draft());
+                else if (jdbc.queryForList("SELECT id FROM footprints WHERE user_id=? AND id=? FOR UPDATE",
+                        String.class, owner, record.id).isEmpty()) insert(owner, record.id, record.draft());
+                else update(owner, record.id, record.draft());
+            }
             jdbc.update("INSERT INTO footprint_imports(user_id,source_id) VALUES (?,?)", owner, record.id);
         }
         return list(owner);
@@ -174,6 +186,12 @@ public class FootprintService {
 
     private static String bundled(String province) {
         return "/images/carousel/" + java.net.URLEncoder.encode(PROVINCES.get(province), StandardCharsets.UTF_8) + ".webp";
+    }
+
+    private static boolean originalTemplate(long owner, String id, Image image, String province,
+                                            String city, String date, String note, List<Theme> themes) {
+        return PROVINCES.containsKey(province) && id.equals("seed:" + owner + ":" + province)
+                && image.src.equals(bundled(province)) && city.isEmpty() && date.isEmpty() && note.isEmpty() && themes.isEmpty();
     }
 
     private static String labels(Draft draft) {

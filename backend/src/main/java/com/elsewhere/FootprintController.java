@@ -33,6 +33,11 @@ public class FootprintController {
         return footprints.list(auth.requireUser(token).id());
     }
 
+    @GetMapping("/share-sources")
+    List<FootprintService.Photo> shareSources(@CookieValue(name = AuthController.COOKIE, required = false) String token) {
+        return footprints.shareSources(auth.requireUser(token).id());
+    }
+
     @PostMapping
     public ResponseEntity<FootprintService.Photo> create(@CookieValue(name = AuthController.COOKIE, required = false) String token,
                                                          @Valid @RequestBody FootprintService.Draft draft) {

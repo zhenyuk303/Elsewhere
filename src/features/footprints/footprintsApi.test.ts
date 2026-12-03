@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { Blob as NodeBlob } from 'node:buffer'
 import { createHash, webcrypto } from 'node:crypto'
-import { serverFootprints } from './footprintsApi'
+import { listFootprintShareSources, serverFootprints } from './footprintsApi'
 import * as photoData from './footprintsData'
 
 const draft = {
@@ -42,15 +42,29 @@ it('uses the private folder for bundled seeds without replacing uploaded photos'
   const fetch = vi.fn().mockResolvedValueOnce(ok([seed, replaced, other])).mockResolvedValueOnce(ok(seed))
   vi.stubGlobal('fetch', fetch)
 
-  const [local, uploaded, otherAccount] = await serverFootprints.list(1)
+  const records = await serverFootprints.list(1)
+  const [local, uploaded] = records
   const localSrc = '/api/local-footprints/%E5%AE%89%E5%BE%BD.jpg'
   expect(local).toEqual({ ...seed, image: { src: localSrc, thumbnailSrc: `${localSrc}?thumb` } })
   expect(uploaded).toEqual(replaced)
-  expect(otherAccount).toEqual(other)
+  expect(records).toHaveLength(2)
 
   const saved = await serverFootprints.save(1, { ...local, note: 'Updated note' }, seed.id)
   expect(JSON.parse(fetch.mock.calls[1][1].body).image.src).toBe(seed.image.src)
   expect(saved.image).toEqual(local.image)
+})
+
+it('ignores records from a different account even without a local photo directory', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok([{ ...draft, id: 'other', ownerId: 2 }])))
+  await expect(serverFootprints.list(1)).resolves.toEqual([])
+})
+
+it('uses the existing share sources for the Community picker', async () => {
+  const owned = { ...draft, id: 'seed:1:Anhui', ownerId: 1 }
+  const fetch = vi.fn().mockResolvedValue(ok([owned]))
+  vi.stubGlobal('fetch', fetch)
+  await expect(listFootprintShareSources(1)).resolves.toEqual([owned])
+  expect(fetch).toHaveBeenCalledWith('/api/footprints/share-sources', expect.objectContaining({ credentials: 'same-origin' }))
 })
 
 it('surfaces backend validation and expired-session errors', async () => {
