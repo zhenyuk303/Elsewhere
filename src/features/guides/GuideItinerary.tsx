@@ -1,8 +1,13 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { GuideDay } from './guidesData'
 import './guide-itinerary.css'
 
-export function GuideItinerary({ days, generated }: { days: GuideDay[]; generated: boolean }) {
+export function GuideItinerary({ days, generated, daySummaries, renderBeforeStop }: {
+  days: GuideDay[]
+  generated: boolean
+  daySummaries?: ReadonlyMap<number, string>
+  renderBeforeStop?: (dayIndex: number, stopIndex: number) => ReactNode
+}) {
   const heading = useId()
 
   return (
@@ -11,9 +16,11 @@ export function GuideItinerary({ days, generated }: { days: GuideDay[]; generate
       {days.map((day, index) => (
         <section className="guides-day" key={day.id}>
           <h4>Day {index + 1}</h4>
+          {daySummaries?.get(index) && <p>{daySummaries.get(index)}</p>}
           <ol>
-            {day.stops.map(stop => (
+            {day.stops.map((stop, stopIndex) => (
               <li key={stop.id}>
+                {renderBeforeStop?.(index, stopIndex)}
                 <div className="guides-stop-heading">
                   <h5>{stop.place}</h5>
                   <span><time dateTime={stop.start}>{stop.start}</time>–<time dateTime={stop.end}>{stop.end}</time></span>

@@ -32,6 +32,29 @@ class PlannerGeographyTest {
     }
 
     @Test
+    void suppliesVerifiedXianVisitHintsWithoutClaimingGenericPlaceNames() {
+        var xian = geography.exactCities("西安", "陕西").getFirst();
+        var beijing = geography.exactCities("北京", "").getFirst();
+        var pois = geography.pointsOfInterest(xian);
+
+        assertThat(pois).extracting(ChinaGeography.PointOfInterest::name).containsExactly(
+                "西安钟楼", "西安回民街", "陕西历史博物馆", "大雁塔", "大明宫国家遗址公园", "大唐不夜城");
+        assertThat(pois).allSatisfy(poi -> {
+            assertThat(poi.source()).startsWith("https://");
+            var serialized = json.valueToTree(poi);
+            assertThat(serialized.path("visitHint").asText()).isNotBlank();
+        });
+        assertThat(geography.otherOwners(beijing, "Xi'an Bell Tower")).containsExactly(xian);
+        assertThat(geography.otherOwners(beijing, "本地钟楼与回民街")).isEmpty();
+        assertThat(geography.otherOwners(xian, "大明宫遗址公园")).isEmpty();
+
+        var xiamen = geography.exactCities("厦门", "").getFirst();
+        var legacyPoi = json.valueToTree(geography.pointsOfInterest(xiamen).getFirst());
+        assertThat(legacyPoi.path("name").asText()).isEqualTo("鼓浪屿");
+        assertThat(legacyPoi.has("visitHint")).isFalse();
+    }
+
+    @Test
     void sendsVerifiedKunmingFactsAndCorrectsStaleMapAndProvinceFields() throws Exception {
         var kunming = plan("昆明", "昆明", "福建", "厦门市", "云南省博物馆");
         var model = mock(ChatModelProvider.class);

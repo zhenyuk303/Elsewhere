@@ -10,6 +10,7 @@ const files = new Set(execFileSync('git', ['ls-files', '-z', '--', ...frontendRo
   .toString('utf8').split('\0').filter(Boolean))
 files.add('backend/src/main/resources/community/editorial-usernames.json')
 files.add('backend/src/main/java/com/elsewhere/PlannerRouteConstraints.java')
+files.add('backend/src/main/java/com/elsewhere/PlannerDescriptions.java')
 for (const file of files) {
   const parts = file.split('/')
   if (parts.some(part => /^\.env(?:\.|$)|\.local$|\.mv\.db$|\.trace\.db$/i.test(part))) continue

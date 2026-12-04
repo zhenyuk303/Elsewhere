@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { GuidesPage } from '../guides/GuidesPage'
+import type { GuideDraft } from '../guides/guidesData'
 import { AiTravelPlanner } from './AiTravelPlanner'
 
 it('staggers only the three planner cards on entry', () => {
@@ -119,6 +121,60 @@ it('renders the generated overview and saves every displayed stop in the guide d
       expect(draft.body).toContain(`${start}–${end} ${place}\n${notes}`)
     })
   })
+})
+
+it('shows day and stop details with routed transitions and carries them into a guide draft', async () => {
+  const summary = 'Walk the lakeshore before visiting the tea villages.'
+  const tips = 'Bring a light rain jacket for the path.'
+  const firstDay = twoDayPlan.days[0]
+  const plan = { ...twoDayPlan, days: [{
+    ...firstDay, summary, stops: [
+      { ...firstDay.stops[0], tips },
+      twoDayPlan.days[1].stops[0],
+      { place: 'Tea Museum', start: '13:00', end: '14:00', notes: 'See the tea exhibits.' },
+      { place: 'Botanical Garden', start: '15:00', end: '16:00', notes: 'Explore the greenhouse.' },
+    ],
+  }] }
+  const path = [{ lng: 120.13, lat: 30.25 }, { lng: 120.12, lat: 30.23 }]
+  const routes = { status: 'partial', days: [{
+    number: 1,
+    stops: plan.days[0].stops.map((stop, index) => ({ order: index + 1, label: stop.place, name: stop.place, position: path[0] })),
+    legs: [
+      { from: 1, to: 2, mode: 'walking', path, distanceMeters: 650, durationSeconds: 480 },
+      { from: 2, to: 3, mode: 'driving', path },
+      { from: 3, to: 4, mode: 'walking', path: [], distanceMeters: 400 },
+    ],
+  }] }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url === plannerPath
+    ? Response.json({ ...empty, plan, routes })
+    : new Response(null, { status: 503 })))
+  const onSaveToGuides = vi.fn()
+  const planner = render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={onSaveToGuides} />)
+
+  expect(await screen.findByText(summary)).toBeVisible()
+  expect(screen.getByText(tips, { exact: false })).toBeVisible()
+  const walking = /West Lake → Longjing Village.*Walking.*650 m.*8 min/
+  const driving = /Longjing Village → Tea Museum.*Driving/
+  expect(screen.getByText(walking)).toBeVisible()
+  expect(screen.getByText(driving)).not.toHaveTextContent(/\d+\s*(?:km|m|min|sec)\b/)
+  expect(screen.queryByText(/400 m/)).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save to Guides' }))
+  const [draft] = onSaveToGuides.mock.calls[0]
+  expect(draft.body).toContain(summary)
+  expect(draft.body).toMatch(walking)
+  expect(draft.itinerary[0].stops[0].tips).toBe(tips)
+
+  planner.unmount()
+  const repository = {
+    list: async () => [{ ...draft, id: 'saved-planner-guide', status: 'published' as const }],
+    save: async (_ownerId: number, updated: GuideDraft) => ({ ...updated, id: 'saved-planner-guide' }),
+  }
+  render(<GuidesPage ownerId={1} repository={repository} />)
+  const saved = within(await screen.findByRole('region', { name: 'Generated itinerary' }))
+  expect(saved.getByText(summary)).toBeVisible()
+  expect(saved.getByText(firstDay.stops[0].notes)).toBeVisible()
+  expect(saved.getByText(tips, { exact: false })).toBeVisible()
 })
 
 it('uses the current plan for revisions and supports undo and reset', async () => {

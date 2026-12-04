@@ -327,6 +327,14 @@
 
 .planner-day-summary-title strong { color: var(--planner-day-accent); }
 
+.planner-day-description {
+  margin: 0 0 5px;
+  color: var(--planner-ink);
+  font-size: .85rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 .planner-day-summary-stops {
   margin: 0;
   color: var(--planner-muted);
@@ -348,6 +356,13 @@
 
 .planner-itinerary-scroll .guides-day { padding: 16px 0; }
 .planner-itinerary-scroll .guides-day h4 { color: var(--planner-day-accent); }
+
+.planner-itinerary-scroll .planner-route-transition {
+  margin: 0 0 7px;
+  color: var(--planner-muted);
+  font-size: .77rem;
+  font-variant-numeric: tabular-nums;
+}
 
 @media (max-width: 900px) {
   .planner-page {

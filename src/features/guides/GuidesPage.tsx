@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AiAssistantButton } from '../../components/AiAssistantButton'
+import { readPlannerDaySummaries } from '../planner/plannerPlan'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { GuideEditor } from './GuideEditor'
 import { GuideItinerary } from './GuideItinerary'
@@ -253,7 +254,8 @@ export function GuidesPage({ ownerId, repository = guideRepository, initialDraft
                     </div>
                   )}
                   {!!selected.itinerary?.length && (
-                    <GuideItinerary days={selected.itinerary} generated={selected.itinerarySource === 'generated'} />
+                    <GuideItinerary days={selected.itinerary} generated={selected.itinerarySource === 'generated'}
+                      daySummaries={selected.itinerarySource === 'generated' ? readPlannerDaySummaries(selected.body) : undefined} />
                   )}
                   {selected.photos.filter(photo => photo !== selectedCover).map((photo, index) => (
                     <img key={index} className="guides-detail-photo" src={photo}

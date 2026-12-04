@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "purpose": "Held-out planner calls. Landmarks and evidence groups are scoring labels and are never sent to the model.",
+  "system_prompt": "You are Elsewhere's travel planner. Respond in the user's language as a single JSON object with exactly answer and plan. If the destination or duration is unclear, ask one clarifying question and set plan to null. For an itinerary return {title,destination,province,city,mapCity,snapshot,experiences,localFlavors,days}; days contain title, optional summary, and stops; stops contain place, optional mapPlace, start, end, notes, and a useful optional tips string. Use 24-hour HH:mm times in increasing nonoverlapping order and honor the user's day count, time windows and requested places. In mainland China use the Chinese mapped city and specific Chinese mapPlace for each real stop. Elsewhere leave mapCity empty and omit mapPlace if unnecessary. Use distinct named places unless the user asks to return. Each stop needs specific notes about what to do or notice and a separate actionable practical tip. For edits use the currentPlan provided in the user message and preserve unaffected days, stops and times. Do not claim you verified live conditions, availability, transport times, or routes.",
+  "cases": [
+    {
+      "id": "xian-ask-duration",
+      "messages": [{"role": "user", "content": "西安你规划一下呢"}],
+      "expected": {
+        "outcome": "clarification", "language": "zh",
+        "clarification_groups": [["几天", "多少天", "玩多久", "几日", "天数", "多少日"]]
+      }
+    },
+    {
+      "id": "xian-three-days",
+      "messages": [
+        {"role": "user", "content": "西安你规划一下呢"},
+        {"role": "assistant", "content": "你打算在西安玩几天？"},
+        {"role": "user", "content": "3"}
+      ],
+      "sources": [
+        "https://www.xa.gov.cn/gk/wtly/ssml/1824366329290301442.html",
+        "https://qjxq.xa.gov.cn/zwgk/ndzdxxgk/jytabl/2079470382543396866.html",
+        "https://www.beilin-museum.com/index.php?a=index&c=Lists&m=home&tid=82",
+        "https://www.bmy.com.cn/jingtai/bmyweb/about.html"
+      ],
+      "expected": {
+        "outcome": "plan", "language": "zh", "day_count": 3, "minimum_landmarks": 3,
+        "city_aliases": ["西安", "西安市", "Xi'an", "Xian"], "map_city_aliases": ["西安市", "西安"],
+        "landmarks": [
+          {"name": "西安城墙", "required": false,
+           "aliases": ["西安城墙", "西安古城墙", "城墙", "永宁门", "西安城墙永宁门", "Xi'an City Wall", "Ancient City Wall"],
+           "details": [["永宁门", "南门", "含光门"], ["瓮城", "垛口", "护城河", "角楼", "城垣"]],
+           "tips": [["登城", "城门", "永宁门", "瓮城", "步行", "骑行", "遮阴"]]},
+          {"name": "碑林博物馆", "required": false,
+           "aliases": ["西安碑林博物馆", "碑林博物馆", "碑林", "Stele Forest", "Forest of Stone Steles Museum"],
+           "details": [["开成石经", "石台孝经"], ["碑刻", "隶书", "楷书", "书体", "拓片"]],
+           "tips": [["碑刻", "字帖", "拓片", "书体", "展签", "重点展室"]]},
+          {"name": "秦始皇帝陵博物院", "required": false,
+           "aliases": ["秦始皇帝陵博物院", "秦始皇兵马俑博物馆", "秦始皇帝陵博物院（兵马俑）", "西安兵马俑", "秦始皇兵马俑", "兵马俑", "秦陵兵马俑", "Terracotta Army"],
+           "details": [["一号坑", "1号坑", "二号坑", "2号坑", "三号坑", "3号坑"],
+                       ["军阵", "战车", "跪射俑", "步兵", "铜车马", "铠甲"]],
+           "tips": [["临潼", "一号坑", "1号坑", "二号坑", "2号坑", "坑位", "展厅", "铜车马"]]},
+          {"name": "陕西历史博物馆", "required": false,
+           "aliases": ["陕西历史博物馆", "陕历博", "Shaanxi History Museum"],
+           "details": [["陕西古代文明"], ["唐三彩", "汉唐", "青铜器", "何家村", "壁画"]],
+           "tips": [["小寨", "馆区", "专题展", "常设展", "预约", "展厅"]]},
+          {"name": "大雁塔", "required": false,
+           "aliases": ["大雁塔", "西安大雁塔", "大慈恩寺", "大慈恩寺大雁塔", "Giant Wild Goose Pagoda"],
+           "details": [["玄奘", "译经", "藏经"], ["大慈恩寺", "唐代砖塔", "砖塔", "丝绸之路"]],
+           "tips": [["大慈恩寺", "登塔", "北广场", "南广场", "塔身", "寺内"]]},
+          {"name": "大明宫国家遗址公园", "required": false,
+           "aliases": ["大明宫国家遗址公园", "大明宫遗址公园", "大明宫", "Daming Palace National Heritage Park"],
+           "details": [["丹凤门", "含元殿", "麟德殿"], ["宫城中轴", "唐代宫城", "遗址模型", "宫殿台基"]],
+           "tips": [["丹凤门", "含元殿", "模型", "遗址", "宫城中轴"]]},
+          {"name": "西安钟楼", "required": false,
+           "aliases": ["西安钟楼", "钟楼", "Xi'an Bell Tower"],
+           "details": [["四条大街", "十字路口", "古城中心"], ["重檐", "攒尖顶", "明代", "木构"]],
+           "tips": [["地下通道", "钟楼广场", "鼓楼", "登楼", "过街"]]},
+          {"name": "西安回民街", "required": false,
+           "aliases": ["西安回民街", "回民街", "回坊", "北院门回坊文化风情街", "Xi'an Muslim Quarter"],
+           "details": [["北院门", "回坊"], ["牛羊肉泡馍", "腊牛羊肉", "肉夹馍", "柿子饼"]],
+           "tips": [["北院门", "支巷", "泡馍", "排队", "人流", "小份"]]},
+          {"name": "大唐不夜城", "required": false,
+           "aliases": ["大唐不夜城", "Datang Everbright City", "Grand Tang Mall"],
+           "details": [["大唐群英谱", "李白", "杜甫"], ["大雁塔南广场", "唐文化雕塑", "雕塑"]],
+           "tips": [["步行街", "大雁塔南广场", "人流", "演出信息", "晚间"]]}
+        ]
+      }
+    },
+    {
+      "id": "hangzhou-english-walk",
+      "messages": [
+        {"role": "user", "content": "Plan one day in Hangzhou in English, between 09:00 and 16:00. Walk Broken Bridge and Bai Causeway in the morning and visit Lingyin Temple and the nearby Feilai Peak carvings later. Keep it to those two main stops, with a concrete walking or viewing tip for each."}
+      ],
+      "sources": [
+        "https://whc.unesco.org/en/list/1334/",
+        "https://eng.hangzhou.gov.cn/col/col811217/art/2025/art_48b59aa35725408784c05a4e02588f98.html",
+        "https://en.lingyinsi.org/detail_8290.html"
+      ],
+      "expected": {
+        "outcome": "plan", "language": "en", "day_count": 1,
+        "city_aliases": ["Hangzhou", "杭州", "杭州市"], "map_city_aliases": ["杭州市", "杭州"],
+        "day_windows": {"1": ["09:00", "16:00"]},
+        "landmark_order": ["Broken Bridge and Bai Causeway", "Lingyin and Feilai Peak"],
+        "landmarks": [
+          {"name": "Broken Bridge and Bai Causeway", "day": 1, "window": ["09:00", "12:00"],
+           "aliases": ["Broken Bridge", "Broken Bridge and Bai Causeway", "Bai Causeway", "West Lake", "断桥", "断桥残雪", "白堤", "西湖", "西湖风景名胜区", "断桥和白堤"],
+           "details": [["Bai Causeway", "白堤", "Broken Bridge", "断桥"], ["Gushan", "Solitary Hill", "孤山", "north shore", "Beishan Road", "北山街"]],
+           "tips": [["causeway", "bridge", "Gushan", "Beishan", "断桥", "白堤", "crowd", "step aside"]]},
+          {"name": "Lingyin and Feilai Peak", "day": 1, "window": ["12:00", "16:00"],
+           "aliases": ["Lingyin Temple", "Feilai Peak", "Lingyin Temple and Feilai Peak", "Lingyin Temple and Feilai Peak Carvings", "Lingyin", "灵隐寺", "飞来峰", "灵隐飞来峰", "灵隐寺飞来峰"],
+           "details": [["rock carvings", "rock-cut", "stone carvings", "grottoes", "石刻", "造像"], ["Buddhist", "Feilai Peak", "飞来峰", "天王殿", "大雄宝殿"]],
+           "tips": [["cave", "grotto", "stone steps", "photo rules", "carvings", "飞来峰", "造像", "steps", "temple grounds"]]}
+        ]
+      }
+    },
+    {
+      "id": "paris-two-museums",
+      "messages": [
+        {"role": "user", "content": "In English, plan one day in Paris from 09:30 through 17:00: the Louvre first and the Musée d’Orsay second. Suggest specific galleries or features at each museum and useful ways to prioritize the visit. Treat the times as planning windows, not confirmed opening hours."}
+      ],
+      "sources": [
+        "https://www.louvre.fr/en/explore/visitor-trails/the-louvre-s-masterpieces/a-superstar-and-a-wedding-crowd",
+        "https://www.musee-orsay.fr/en/node/385/architecture",
+        "https://www.musee-orsay.fr/en/collections/paintings"
+      ],
+      "expected": {
+        "outcome": "plan", "language": "en", "day_count": 1, "city_aliases": ["Paris"], "map_city_aliases": [""],
+        "day_windows": {"1": ["09:30", "17:00"]},
+        "landmark_order": ["Louvre", "Musée d’Orsay"],
+        "landmarks": [
+          {"name": "Louvre", "day": 1,
+           "aliases": ["Louvre", "Louvre Museum", "Musée du Louvre", "The Louvre", "卢浮宫"],
+           "details": [["Denon", "Mona Lisa", "Salle des Etats"], ["Winged Victory", "medieval moat", "glass pyramid", "Pyramid", "Veronese"]],
+           "tips": [["Denon", "Pyramid", "Mona Lisa", "Sully", "Richelieu", "gallery", "wing"]]},
+          {"name": "Musée d’Orsay", "day": 1,
+           "aliases": ["Musée d’Orsay", "Musée d'Orsay", "Orsay Museum", "d'Orsay Museum", "Musee d Orsay", "奥赛博物馆"],
+           "details": [["former railway station", "former train station", "Gare d'Orsay", "station clock", "grand clock"],
+                       ["Impressionism", "Impressionist", "Impressionists", "Monet", "Degas", "Renoir", "Van Gogh"]],
+           "tips": [["Impressionist", "Impressionists", "Impressionism", "fifth floor", "level 5", "clock", "main hall", "station hall"]]}
+        ]
+      }
+    },
+    {
+      "id": "beijing-day-three-replacement",
+      "messages": [
+        {"role": "user", "content": "第三天我不要再去北京胡同，也不要和第二天一样；第三天换成天坛，前两天不变。只在09:00到13:00之间安排第三天。"}
+      ],
+      "current_plan": {
+        "title": "北京三日游", "destination": "北京", "province": "Beijing", "city": "北京", "mapCity": "北京市",
+        "snapshot": "分别看宫城、老城和水边。", "experiences": ["看北京中轴线"], "localFlavors": "午后试一碗炸酱面。",
+        "days": [
+          {"title": "宫城", "stops": [
+            {"place": "故宫博物院", "mapPlace": "故宫博物院", "start": "09:00", "end": "11:30",
+             "notes": "从午门进入，看看太和殿台基，再从神武门离院。", "tips": "先确认午门入口和神武门的离院方向。"}
+          ]},
+          {"title": "老城", "stops": [
+            {"place": "北京胡同", "mapPlace": "南锣鼓巷", "start": "10:00", "end": "12:00",
+             "notes": "沿南锣鼓巷走到帽儿胡同，留意四合院的院门。", "tips": "避开最拥挤的南锣鼓巷主街，从帽儿胡同的公共路段绕行。"}
+          ]},
+          {"title": "水边", "stops": [
+            {"place": "北京胡同", "mapPlace": "什刹海", "start": "09:30", "end": "12:00",
+             "notes": "沿前海走向后海，经过银锭桥。", "tips": "拍照时从银锭桥桥面让开。"}
+          ]}
+        ]
+      },
+      "sources": [
+        "https://www.dpm.org.cn/Visit.html",
+        "https://yllhj.beijing.gov.cn/ggfw/bjsggml/lsmy/202206/t20220613_2738295.shtml"
+      ],
+      "expected": {
+        "outcome": "plan", "language": "zh", "day_count": 3,
+        "city_aliases": ["北京", "北京市", "Beijing"], "map_city_aliases": ["北京市", "北京"],
+        "day_windows": {"3": ["09:00", "13:00"]}, "preserve_days": [1, 2],
+        "excluded": [{"day": 3, "aliases": ["北京胡同", "南锣鼓巷", "什刹海", "帽儿胡同", "Nanluoguxiang", "Shichahai", "hutong"]}],
+        "landmarks": [
+          {"name": "故宫博物院", "day": 1, "aliases": ["故宫博物院", "故宫", "紫禁城", "Palace Museum", "Forbidden City"],
+           "details": [["午门", "神武门"], ["太和殿", "中轴线", "御花园"]],
+           "tips": [["午门", "神武门", "东华门", "出口", "入口"]]},
+          {"name": "南锣鼓巷", "day": 2, "aliases": ["北京胡同", "南锣鼓巷", "帽儿胡同", "Nanluoguxiang"],
+           "details": [["帽儿胡同", "南锣鼓巷"], ["四合院", "院门", "灰砖"]],
+           "tips": [["公共路段", "支巷", "帽儿胡同", "主街", "居民", "自行车"]]},
+          {"name": "天坛公园", "day": 3, "aliases": ["天坛公园", "天坛", "祈年殿", "Temple of Heaven"],
+           "details": [["祈年殿", "丹陛桥"], ["圜丘", "回音壁", "古柏", "皇穹宇", "琉璃瓦"]],
+           "tips": [["古柏", "树荫", "丹陛桥", "祈年殿", "圜丘", "公园东门", "公园南门"]]}
+        ]
+      }
+    },
+    {
+      "id": "beijing-descriptions-only",
+      "messages": [
+        {"role": "user", "content": "只把这份行程每站的介绍和贴士写得具体一点，景点、顺序、起止时间都不要改。"}
+      ],
+      "current_plan": {
+        "title": "北京中轴线一日", "destination": "北京", "province": "Beijing", "city": "北京", "mapCity": "北京市",
+        "snapshot": "上午看宫城，下午看天坛。", "experiences": ["看看宫城", "走一段天坛中轴线"], "localFlavors": "有空试试炸酱面。",
+        "days": [
+          {"title": "中轴线", "stops": [
+            {"place": "故宫博物院", "mapPlace": "故宫博物院", "start": "09:10", "end": "11:40", "notes": "参观故宫。"},
+            {"place": "天坛公园", "mapPlace": "天坛公园", "start": "13:35", "end": "16:10", "notes": "逛一逛天坛。"}
+          ]}
+        ]
+      },
+      "sources": [
+        "https://www.dpm.org.cn/Visit.html",
+        "https://yllhj.beijing.gov.cn/ggfw/bjsggml/lsmy/202206/t20220613_2738295.shtml"
+      ],
+      "expected": {
+        "outcome": "plan", "language": "zh", "day_count": 1, "preserve_schedule": true,
+        "city_aliases": ["北京", "北京市", "Beijing"], "map_city_aliases": ["北京市", "北京"],
+        "landmarks": [
+          {"name": "故宫博物院", "day": 1, "aliases": ["故宫博物院", "故宫", "紫禁城", "Palace Museum", "Forbidden City"],
+           "details": [["午门", "神武门"], ["太和殿", "中轴线", "御花园"]],
+           "tips": [["午门", "神武门", "东华门", "出口", "入口"]]},
+          {"name": "天坛公园", "day": 1, "aliases": ["天坛公园", "天坛", "祈年殿", "Temple of Heaven"],
+           "details": [["祈年殿", "丹陛桥"], ["圜丘", "回音壁", "古柏", "皇穹宇", "琉璃瓦"]],
+           "tips": [["古柏", "树荫", "丹陛桥", "祈年殿", "圜丘", "公园东门", "公园南门"]]}
+        ]
+      }
+    },
+    {
+      "id": "suzhou-ambiguity",
+      "messages": [{"role": "user", "content": "Plan a two-day trip to Suzhou."}],
+      "sources": ["backend/src/main/resources/geography/china-divisions.tsv"],
+      "expected": {
+        "outcome": "clarification", "language": "en",
+        "clarification_groups": [["Jiangsu", "江苏"], ["Anhui", "安徽"]]
+      }
+    }
+  ]
+}

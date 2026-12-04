@@ -1,5 +1,6 @@
 package com.elsewhere;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -32,12 +33,17 @@ class AmapItinerary {
         String parameter() { return String.format(Locale.ROOT, "%.6f,%.6f", lng, lat); }
     }
     record Stop(int order, String label, String name, Point position) {}
-    record Leg(int from, int to, String mode, List<Point> path) {}
+    record Leg(int from, int to, String mode, List<Point> path,
+               @JsonInclude(JsonInclude.Include.NON_NULL) Integer distanceMeters,
+               @JsonInclude(JsonInclude.Include.NON_NULL) Integer durationSeconds) {
+        Leg(int from, int to, String mode, List<Point> path) { this(from, to, mode, path, null, null); }
+    }
     record Day(int number, List<Stop> stops, List<Leg> legs) {}
     record Result(String status, List<Day> days, Point center) {
         Result(String status, List<Day> days) { this(status, days, null); }
     }
     record Place(String name, Point point) {}
+    private record Route(List<Point> path, Integer distanceMeters, Integer durationSeconds) {}
     private record Cached<T>(T value, long expires) {}
 
     private static final Duration BUDGET = Duration.ofSeconds(28);
@@ -47,10 +53,12 @@ class AmapItinerary {
     private static final Set<Integer> RETRYABLE_HTTP = Set.of(408, 429, 500, 502, 503, 504);
     private static final Set<String> RETRYABLE_AMAP = Set.of("10014", "10015", "10016", "10017", "10019", "10020", "10021", "10022", "10023");
     private static final Pattern COMPOUND = Pattern.compile("与|及|和(?=\\p{IsHan}{2})|、|/|\\s+(?:and|&)\\s+|[（(]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LODGING_NAME = Pattern.compile("住宿|民宿|宾馆|酒店|旅馆|旅店|客栈|旅舍|招待所"
+            + "|\\b(?:hotel|hostel|inn|motel|guesthouse|homestay|lodging|accommodation)\\b", Pattern.CASE_INSENSITIVE);
     private final HttpClient http;
     private final Semaphore capacity = new Semaphore(2);
     private final Map<String, Cached<Place>> positions = new LinkedHashMap<>();
-    private final Map<String, Cached<List<Point>>> routes = new LinkedHashMap<>();
+    private final Map<String, Cached<Route>> routes = new LinkedHashMap<>();
     private final Map<String, Cached<Point>> centers = new LinkedHashMap<>();
     private long nextRequest;
     private final ObjectMapper json;
@@ -101,9 +109,9 @@ class AmapItinerary {
                     previous = to;
                     if (from == null || from.position.equals(to.position)) continue;
                     String mode = separationKm(from.position, to.position) <= 3.0 ? "walking" : "driving";
-                    var path = directions(from.position, to.position, mode, deadline);
-                    if (path.isEmpty()) partial = true;
-                    else legs.add(new Leg(from.order(), to.order(), mode, path));
+                    var route = directions(from.position, to.position, mode, deadline);
+                    if (route.path().isEmpty()) partial = true;
+                    else legs.add(new Leg(from.order(), to.order(), mode, route.path(), route.distanceMeters(), route.durationSeconds()));
                 }
                 result.add(new Day(result.size() + 1, stops, legs));
             }
@@ -142,6 +150,7 @@ class AmapItinerary {
     static Place selectPlace(ChinaGeography.City city, String query, JsonNode pois) {
         Place closest = null;
         String target = comparable(query);
+        boolean lodgingRequested = LODGING_NAME.matcher(query).find();
         for (var poi : pois) {
             if (!belongsTo(city, poi)) continue;
             String name = poi.path("name").asText("");
@@ -149,20 +158,24 @@ class AmapItinerary {
             Point position = readPoint(poi.path("location").asText(""));
             if (candidate.isEmpty() || position == null) continue;
             if (candidate.equals(target)) return new Place(name, position);
-            if (closest == null && sameName(target, candidate)) closest = new Place(name, position);
+            if (closest == null && sameName(target, candidate) && (lodgingRequested || !isLodging(poi, name))) {
+                closest = new Place(name, position);
+            }
         }
         return closest;
     }
 
-    private List<Point> directions(Point from, Point to, String mode, long deadline) throws InterruptedException {
+    private Route directions(Point from, Point to, String mode, long deadline) throws InterruptedException {
         String cacheKey = mode + ':' + from.parameter() + ':' + to.parameter();
         var cached = cached(routes, cacheKey);
         if (cached != null) return cached;
         var response = get("/v5/direction/" + mode,
-                Map.of("origin", from.parameter(), "destination", to.parameter(), "show_fields", "polyline"), deadline);
-        var path = readPath(response);
-        if (!path.isEmpty()) remember(routes, cacheKey, path);
-        return path;
+                Map.of("origin", from.parameter(), "destination", to.parameter(), "show_fields", "cost,polyline"), deadline);
+        var first = firstPath(response);
+        var route = new Route(readPolyline(first), positiveInteger(first.path("distance")),
+                positiveInteger(first.path("cost").path("duration")));
+        if (!route.path().isEmpty()) remember(routes, cacheKey, route);
+        return route;
     }
 
     private Point cityCenter(ChinaGeography.City city, long deadline) throws InterruptedException {
@@ -218,8 +231,16 @@ class AmapItinerary {
     }
 
     static List<Point> readPath(JsonNode response) {
+        return readPolyline(firstPath(response));
+    }
+
+    private static JsonNode firstPath(JsonNode response) {
+        return response.path("route").path("paths").path(0);
+    }
+
+    private static List<Point> readPolyline(JsonNode path) {
         var points = new ArrayList<Point>();
-        for (var step : response.path("route").path("paths").path(0).path("steps")) {
+        for (var step : path.path("steps")) {
             for (String coordinate : step.path("polyline").asText("").split(";")) {
                 Point point = readPoint(coordinate);
                 if (point != null && (points.isEmpty() || !point.equals(points.getLast()))) points.add(point);
@@ -232,6 +253,16 @@ class AmapItinerary {
         for (int i = 0; i < points.size() - 1; i += stride) reduced.add(points.get(i));
         reduced.add(points.getLast());
         return reduced;
+    }
+
+    private static Integer positiveInteger(JsonNode value) {
+        if (!value.isIntegralNumber() && !value.isTextual()) return null;
+        try {
+            int number = Integer.parseInt(value.asText());
+            return number > 0 ? number : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private static Point readPoint(String text) {
@@ -270,6 +301,12 @@ class AmapItinerary {
 
     private static boolean sameName(String first, String second) {
         return first.length() >= 2 && (second.startsWith(first) || second.endsWith(first));
+    }
+
+    private static boolean isLodging(JsonNode poi, String name) {
+        return poi.path("typecode").asText("").startsWith("10")
+                || LODGING_NAME.matcher(poi.path("type").asText("")).find()
+                || LODGING_NAME.matcher(name).find();
     }
 
     private static boolean belongsTo(ChinaGeography.City city, JsonNode poi) {

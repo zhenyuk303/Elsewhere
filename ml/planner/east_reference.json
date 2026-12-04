@@ -1,0 +1,147 @@
+{
+  "pois": {
+    "北京市": {
+      "National Art Museum of China": "中国美术馆",
+      "Longfu Temple neighborhood": "隆福寺文化街区",
+      "Dongsi North Street": "东四北大街",
+      "Forbidden City": "故宫博物院",
+      "Bell and Drum Towers": "钟鼓楼",
+      "Shichahai": "什刹海",
+      "Yandai Xiejie": "烟袋斜街",
+      "Dashilan": "大栅栏",
+      "Yuanmingyuan": "圆明园",
+      "Haidian Park": "海淀公园",
+      "Olympic Forest Park": "奥林匹克森林公园",
+      "Qianmen Street": "前门大街",
+      "Beihai Park": "北海公园",
+      "Summer Palace": "颐和园",
+      "National Stadium": "国家体育场",
+      "Temple of Heaven": "天坛",
+      "Jingshan Park": "景山公园",
+      "National Aquatics Center": "国家游泳中心"
+    },
+    "杭州市": {
+      "China Umbrella Museum": "中国伞博物馆",
+      "Gongchen Bridge": "拱宸桥",
+      "Qiaoxi Historic District": "桥西历史文化街区",
+      "Longjing Village": "龙井村",
+      "Su Causeway south section": "苏堤",
+      "Prince Bay Park": "太子湾公园",
+      "Feilai Peak carvings": "飞来峰石刻",
+      "Gushan": "孤山",
+      "Viewing Fish at Flower Harbor": "花港观鱼",
+      "China National Tea Museum Shuangfeng": "中国茶叶博物馆双峰馆区",
+      "Longjing Road": "龙井路",
+      "Yongfu Temple": "永福寺",
+      "Hefang Street": "河坊街",
+      "Beishan Road": "北山街",
+      "Lingyin Temple": "灵隐寺",
+      "Southern Song Imperial Street": "南宋御街",
+      "Bai Causeway": "白堤",
+      "Wushan Square": "吴山广场"
+    },
+    "苏州市": {
+      "Gate to the East plaza": "东方之门广场",
+      "Pingjiang Road": "平江路",
+      "Suzhou Museum": "苏州博物馆",
+      "Lion Grove Garden": "狮子林",
+      "Moon Harbour": "月光码头",
+      "Jinji Lake west shore": "金鸡湖西岸",
+      "Humble Administrator's Garden": "拙政园",
+      "Xiangmen City Wall": "相门城墙",
+      "Master of the Nets Garden": "网师园",
+      "Canglang Pavilion": "沧浪亭",
+      "Shantang Street": "山塘街",
+      "Couple's Retreat Garden": "耦园",
+      "Lingering Garden": "留园",
+      "Panmen Scenic Area": "盘门景区",
+      "Changmen Gate area": "阊门"
+    }
+  },
+  "sources": {
+    "中国美术馆": ["https://english.beijing.gov.cn/beijinginfo/culture/culturaltreasures/cityofmuseums/list/202604/t20260424_4608474.html"],
+    "隆福寺文化街区": [
+      "https://english.beijing.gov.cn/travellinginbeijing/hotroutes/202512/t20251219_4352068.html",
+      "https://www.beijing.gov.cn/renwen/rwzyd/xltj/202512/t20251223_4358343.html"
+    ],
+    "东四北大街": [
+      "https://english.beijing.gov.cn/travellinginbeijing/hotroutes/202512/t20251219_4352068.html",
+      "https://www.beijing.gov.cn/renwen/rwzyd/xltj/202512/t20251223_4358343.html"
+    ],
+    "故宫博物院": ["https://english.beijing.gov.cn/specials/240tour/index.html", "https://intl.dpm.org.cn/"],
+    "钟鼓楼": ["https://english.beijing.gov.cn/travellinginbeijing/routes/202603/t20260323_4563914.html"],
+    "什刹海": ["https://english.beijing.gov.cn/travellinginbeijing/routes/202603/t20260323_4563914.html"],
+    "烟袋斜街": ["https://english.beijing.gov.cn/travellinginbeijing/routes/202603/t20260323_4563914.html"],
+    "大栅栏": ["https://english.beijing.gov.cn/travellinginbeijing/hotroutes/202308/t20230822_3228085.html"],
+    "圆明园": ["https://english.beijing.gov.cn/specials/beijinglifeonthesubway/landmarksalongthesubwaylines/line4/202206/t20220624_2750339.html"],
+    "海淀公园": [
+      "https://english.beijing.gov.cn/foreignersinbeijing/beijingthroughforeignerslens/202409/t20240914_3891409.html",
+      "https://yjglj.beijing.gov.cn/art/2021/9/3/art_8716_611710.html"
+    ],
+    "奥林匹克森林公园": ["https://english.beijing.gov.cn/specials/cyclingroutes/"],
+    "前门大街": ["https://english.beijing.gov.cn/travellinginbeijing/hotroutes/202308/t20230822_3228085.html"],
+    "北海公园": ["https://english.beijing.gov.cn/specials/parktours/guidevisitors/beihaipark/index.html"],
+    "颐和园": ["https://english.beijing.gov.cn/specials/strollthroughbeijing/imperialgardens/"],
+    "国家体育场": ["https://english.beijing.gov.cn/specials/cyclingroutes/"],
+    "天坛": ["https://english.beijing.gov.cn/specials/strollthroughbeijing/"],
+    "景山公园": ["https://english.beijing.gov.cn/travellinginbeijing/parks/202603/t20260320_4562541.html"],
+    "国家游泳中心": ["https://english.beijing.gov.cn/specials/cyclingroutes/"],
+    "中国伞博物馆": ["https://www.ehangzhou.gov.cn/2023-07/06/c_285632.htm"],
+    "拱宸桥": ["https://www.ehangzhou.gov.cn/2023-07/06/c_285632.htm"],
+    "桥西历史文化街区": ["https://www.ehangzhou.gov.cn/2023-07/06/c_285632.htm"],
+    "龙井村": ["https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=11"],
+    "苏堤": [
+      "https://whc.unesco.org/en/list/1334/",
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=5"
+    ],
+    "太子湾公园": ["https://www.ehangzhou.gov.cn/2024-03/06/c_288936.htm"],
+    "飞来峰石刻": [
+      "https://www.ehangzhou.gov.cn/2026-10/29/c_299513.htm",
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=12"
+    ],
+    "孤山": ["https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=5"],
+    "花港观鱼": ["https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=5"],
+    "中国茶叶博物馆双峰馆区": [
+      "https://www.ehangzhou.gov.cn/2020-04/16/c_242794.htm",
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=11"
+    ],
+    "龙井路": ["https://www.ehangzhou.gov.cn/2020-04/16/c_242794.htm"],
+    "永福寺": [
+      "https://www.ehangzhou.gov.cn/2026-10/29/c_299513.htm",
+      "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=12"
+    ],
+    "河坊街": ["https://www.ehangzhou.gov.cn/2020-04/09/c_242802.htm"],
+    "北山街": [
+      "https://ywhz.hangzhou.com.cn/en/czjq/content/content_6265969.htm",
+      "https://zfgb.hangzhou.gov.cn/upload/default/bigfile/2025/06/13/20250613_8d7a231d3e1ada34009dcffa25d04373.pdf#page=6"
+    ],
+    "灵隐寺": ["https://www.ehangzhou.gov.cn/2026-10/29/c_299513.htm"],
+    "南宋御街": ["https://www.ehangzhou.gov.cn/2020-04/09/c_242802.htm"],
+    "白堤": ["https://westlake.hangzhou.gov.cn/attach/-1/2010091025032014399.pdf#page=5", "https://whc.unesco.org/en/list/1334/"],
+    "吴山广场": ["https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3039/site/attach/0/0ad3e0c7e08547ed8018fbdfc336fe65.pdf#page=10"],
+    "东方之门广场": [
+      "https://www.sipac.gov.cn/szzhxzzfj/gzdt/202504/7bc9870630ae445b8755f6e7cb80ebff.shtml",
+      "https://www.sipac.gov.cn/szgyyqenglish/tourism/202509/5db80f892ace4dc0805f12ac2581cf2c.shtml"
+    ],
+    "平江路": ["https://english.suzhou.gov.cn/szsenglish/szlswh/202609/f797e9b14a8e4ac680bdef1bbd06a51f.shtml"],
+    "苏州博物馆": ["https://english.suzhou.gov.cn/szsenglish/bwg/201911/fdc603d3ae3040b89ef9b3ed071f8af1.shtml"],
+    "狮子林": ["https://english.suzhou.gov.cn/szsenglish/sjwhyclm/201611/4b2e5a5fe64e4c238ff8f4adbb7b06c4.shtml", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "月光码头": [
+      "https://www.sipac.gov.cn/szgyyqenglish/News/202505/7fbf03d6e0ae407c8164c280a2eae33d.shtml",
+      "https://jinjilake.sipac.gov.cn/zuixinzixun_article-342-4463.html"
+    ],
+    "金鸡湖西岸": ["https://jinjilake.sipac.gov.cn/zuixinzixun_article-342-4463.html"],
+    "拙政园": ["https://whc.unesco.org/en/list/813/maps", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "相门城墙": [
+      "https://english.suzhou.gov.cn/szsenglish/szcmyz/202512/bcd042ee7ef2475a8b425839855e9820.shtml",
+      "https://www.gusu.gov.cn/gsq/fhgs/202402/273bdea04a78469eb5a0b0d65801df5b.shtml"
+    ],
+    "网师园": ["https://whc.unesco.org/en/list/813/maps", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "沧浪亭": ["https://english.suzhou.gov.cn/szsenglish/szyllm/sz_en_list.shtml", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "山塘街": ["https://english.suzhou.gov.cn/szsenglish/szlswh/202609/f797e9b14a8e4ac680bdef1bbd06a51f.shtml"],
+    "耦园": ["https://english.suzhou.gov.cn/szsenglish/szyllm/sz_en_list.shtml", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "留园": ["https://whc.unesco.org/en/list/813/maps", "https://ylj.suzhou.gov.cn/szsylj/sjyc/nav_list.shtml"],
+    "盘门景区": ["https://english.suzhou.gov.cn/szsenglish/szcmyz/202512/6a849c0db7df40848cdd91234e5ed0b4.shtml"],
+    "阊门": ["https://english.suzhou.gov.cn/szsenglish/szlswh/202609/f797e9b14a8e4ac680bdef1bbd06a51f.shtml"]
+  }
+}

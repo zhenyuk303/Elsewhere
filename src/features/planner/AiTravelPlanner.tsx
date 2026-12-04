@@ -5,6 +5,7 @@ import type { GuideDraft } from '../guides/guidesData'
 import { travelRequest } from '../travel/travelApi'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { PlannerMapPreview } from './PlannerMapPreview'
+import { routeTransitions } from './plannerMapRoutes'
 import { createPlannerGuideDraft, toGuideDays, type TravelPlan } from './plannerPlan'
 import { usePlannerColumns } from './usePlannerColumns'
 import { usePlannerWorkspace } from './usePlannerWorkspace'
@@ -59,9 +60,10 @@ function PlannerDayOverview({ days }: { days: TravelPlan['days'] }) {
     <section className="planner-day-overview" aria-labelledby="planner-day-overview-title">
       <h3 id="planner-day-overview-title">Overview</h3>
       <ol>
-        {days.map(({ title, stops }, index) => (
+        {days.map(({ title, summary, stops }, index) => (
           <li key={index}>
             <p className="planner-day-summary-title"><strong>Day {index + 1}</strong><span>{title}</span></p>
+            {summary?.trim() && <p className="planner-day-description">{summary.trim()}</p>}
             <p className="planner-day-summary-stops">{stops.map(stop => stop.place).join(' → ')}</p>
           </li>
         ))}
@@ -84,6 +86,7 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   const [providerStatus, setProviderStatus] = useState<PlannerStatus>()
   const saved = usePlannerWorkspace()
   const currentPlan = saved.plan ?? undefined
+  const transitions = currentPlan ? routeTransitions(currentPlan, saved.routes) : []
   const conversation = saved.conversation
   const { dividerProps, style } = usePlannerColumns([assistant, plan, map])
 
@@ -146,7 +149,7 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           <button type="button" className="planner-button" disabled={saved.loading || saved.writing} onClick={newPlan}>New Plan</button>
           <button type="button" className="planner-button planner-button--primary"
             disabled={!currentPlan || conversation.pending || saved.writing}
-            onClick={() => currentPlan && onSaveToGuides(createPlannerGuideDraft(currentPlan))}>Save to Guides</button>
+            onClick={() => currentPlan && onSaveToGuides(createPlannerGuideDraft(currentPlan, saved.routes))}>Save to Guides</button>
         </div>
       </header>
 
@@ -192,7 +195,11 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
                 <h3 id="planner-destination-title">{currentPlan.title}</h3>
               </div>
               <PlannerDayOverview days={currentPlan.days} />
-              <GuideItinerary days={toGuideDays(currentPlan)} generated={false} />
+              <GuideItinerary days={toGuideDays(currentPlan)} generated={false}
+                renderBeforeStop={(dayIndex, stopIndex) => {
+                  const transition = transitions[dayIndex]?.get(stopIndex)
+                  return transition && <p className="planner-route-transition">{transition}</p>
+                }} />
             </div>
           ) : (
             <p className="planner-empty-plan">

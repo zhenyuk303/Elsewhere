@@ -1,6 +1,7 @@
 package com.elsewhere;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -20,7 +21,12 @@ record AssistantTravelPlan(
         @NotBlank @Size(max = 280) String localFlavors,
         @NotNull @Size(min = 1, max = 7) List<@NotNull @Valid Day> days) {
     record Day(@NotBlank @Size(max = 100) String title,
-               @NotNull @Size(min = 1, max = 4) List<@NotNull @Valid Stop> stops) {
+               @NotNull @Size(min = 1, max = 4) List<@NotNull @Valid Stop> stops,
+               @JsonInclude(JsonInclude.Include.NON_EMPTY) @Size(max = 220) String summary) {
+        Day(String title, List<Stop> stops) {
+            this(title, stops, null);
+        }
+
         @AssertTrue
         @JsonIgnore
         public boolean isOrdered() {
@@ -39,5 +45,10 @@ record AssistantTravelPlan(
                 @Size(max = 80) String mapPlace,
                 @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String start,
                 @NotNull @Pattern(regexp = "(?:[01][0-9]|2[0-3]):[0-5][0-9]") String end,
-                @NotBlank @Size(max = 240) String notes) {}
+                @NotBlank @Size(max = 360) String notes,
+                @JsonInclude(JsonInclude.Include.NON_EMPTY) @Size(max = 200) String tips) {
+        Stop(String place, String mapPlace, String start, String end, String notes) {
+            this(place, mapPlace, start, end, notes, null);
+        }
+    }
 }

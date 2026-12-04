@@ -1,0 +1,166 @@
+{
+  "pois": {
+    "西安市": {
+      "Xi'an City Wall": "西安城墙",
+      "Ancient City Wall": "西安城墙",
+      "City Wall": "西安城墙",
+      "西安古城墙": "西安城墙",
+      "Yongning Gate": "永宁门",
+      "Yongningmen": "永宁门",
+      "Yongning Gate (South Gate)": "永宁门",
+      "South Gate (Yongning Gate)": "永宁门",
+      "City Wall (South Gate)": "永宁门",
+      "South Gate of Xi'an City Wall": "永宁门",
+      "Xi'an City Wall (Yongning Gate)": "永宁门",
+      "西安城墙永宁门": "永宁门",
+      "西安城墙南门": "永宁门",
+      "Shuyuanmen": "书院门古文化一条街",
+      "Shuyuanmen Pedestrian Street": "书院门古文化一条街",
+      "书院门": "书院门古文化一条街",
+      "Bell Tower": "西安钟楼",
+      "Xi'an Bell Tower": "西安钟楼",
+      "钟楼": "西安钟楼",
+      "Drum Tower": "西安鼓楼",
+      "Xi'an Drum Tower": "西安鼓楼",
+      "鼓楼": "西安鼓楼",
+      "Xi'an Beilin Museum": "西安碑林博物馆",
+      "Beilin Museum": "西安碑林博物馆",
+      "Stele Forest Museum": "西安碑林博物馆",
+      "Forest of Steles Museum": "西安碑林博物馆",
+      "Forest of Stone Steles Museum": "西安碑林博物馆",
+      "碑林博物馆": "西安碑林博物馆",
+      "西安碑林": "西安碑林博物馆",
+      "Small Wild Goose Pagoda": "小雁塔",
+      "Jianfu Temple Pagoda": "小雁塔",
+      "荐福寺塔": "小雁塔",
+      "Xi'an Museum": "西安博物院",
+      "Shaanxi History Museum": "陕西历史博物馆",
+      "陕历博": "陕西历史博物馆",
+      "Terracotta Army Museum": "秦始皇帝陵博物院",
+      "Terracotta Army": "秦始皇帝陵博物院",
+      "Terracotta Warriors Museum": "秦始皇帝陵博物院",
+      "Terracotta Warriors": "秦始皇帝陵博物院",
+      "Museum of Terracotta Warriors and Horses": "秦始皇帝陵博物院",
+      "Emperor Qinshihuang's Mausoleum Site Museum": "秦始皇帝陵博物院",
+      "Emperor Qin Shi Huang's Mausoleum Site Museum": "秦始皇帝陵博物院",
+      "秦始皇兵马俑博物馆": "秦始皇帝陵博物院",
+      "兵马俑博物馆": "秦始皇帝陵博物院",
+      "兵马俑": "秦始皇帝陵博物院",
+      "Lishan Garden": "丽山园",
+      "Qin Shi Huang Mausoleum Site Park": "丽山园",
+      "Huaqing Palace": "华清宫",
+      "Huaqing Palace Scenic Area": "华清宫",
+      "Huaqing Pool": "华清池",
+      "Huaqing Hot Spring": "华清池",
+      "Huaqing Hot Springs": "华清池",
+      "Mount Li": "骊山",
+      "Mt. Li": "骊山",
+      "Lishan Mountain": "骊山",
+      "Daming Palace National Heritage Park": "大明宫国家遗址公园",
+      "大明宫遗址公园": "大明宫国家遗址公园",
+      "Giant Wild Goose Pagoda": "大雁塔",
+      "Big Wild Goose Pagoda": "大雁塔",
+      "西安大雁塔": "大雁塔",
+      "Giant Wild Goose Pagoda North Square": "大雁塔北广场",
+      "Grand Tang Mall": "大唐不夜城",
+      "Datang Everbright City": "大唐不夜城",
+      "Tang Everbright City pedestrian street": "大唐不夜城",
+      "大唐不夜城步行街": "大唐不夜城",
+      "Tang Paradise": "大唐芙蓉园",
+      "Qujiang Pool Relics Park": "曲江池遗址公园",
+      "Qujiang Pond Relics Park": "曲江池遗址公园",
+      "Qujiang Pool Heritage Park": "曲江池遗址公园",
+      "Qujiang Cold Kiln Heritage Park": "曲江寒窑遗址公园",
+      "Xi'an Muslim Quarter": "西安回民街",
+      "Muslim Quarter": "西安回民街",
+      "Huimin Street": "西安回民街",
+      "Beiyuanmen": "西安回民街",
+      "Beiyuanmen Historical and Cultural Customs District": "西安回民街",
+      "北院门": "西安回民街",
+      "回民街": "西安回民街",
+      "北院门回坊文化风情街": "西安回民街",
+      "Yongxingfang": "永兴坊",
+      "Yongxing Fang": "永兴坊"
+    }
+  },
+  "sources": {
+    "西安城墙": ["https://en.xa.gov.cn/MediaCenter/News/1738099529058168833.html"],
+    "永宁门": [
+      "https://en.xa.gov.cn/MediaCenter/News/1738099529058168833.html",
+      "https://www.xa.gov.cn/zzzb/xwdt/xayw/2109462632553627649.html"
+    ],
+    "书院门古文化一条街": [
+      "https://xadfz.xa.gov.cn/xadq/dqtk/2009093686383665153.html",
+      "https://en.xa.gov.cn/MediaCenter/News/1877636276699070466.html"
+    ],
+    "西安钟楼": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691501245550594.html"],
+    "西安鼓楼": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691501245550594.html"],
+    "西安碑林博物馆": [
+      "https://www.beilin-museum.com/",
+      "https://en.xa.gov.cn/CultureTravel/Attractions/1691691503913127938.html"
+    ],
+    "小雁塔": [
+      "https://en.xa.gov.cn/MediaCenter/News/1691691436279975939.html",
+      "https://wwj.xa.gov.cn/xxgk/zzjg/zsdw/607d3361f8fd1c207308c324.html"
+    ],
+    "西安博物院": [
+      "https://en.xa.gov.cn/CultureTravel/Attractions/1781240588466204673.html",
+      "https://www.xa.gov.cn/gk/wtly/ssml/62d8ba0ef8fd1c4c210ae016.html"
+    ],
+    "陕西历史博物馆": ["https://www.sxhm.com/basic_display.html"],
+    "秦始皇帝陵博物院": [
+      "https://www.bmy.com.cn/about/",
+      "https://en.xa.gov.cn/CultureTravel/Attractions/1691691506530373634.html"
+    ],
+    "丽山园": [
+      "https://www.bmy.com.cn/about/",
+      "https://en.xa.gov.cn/CultureTravel/Attractions/1691691506530373634.html"
+    ],
+    "华清宫": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691500310220801.html"],
+    "华清池": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691500310220801.html"],
+    "骊山": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691500310220801.html"],
+    "大明宫国家遗址公园": [
+      "https://en.xa.gov.cn/CultureTravel/Attractions/1691691501627232258.html",
+      "https://qjxq.xa.gov.cn/zjqj/gyqj/tsqj/5df21c62fd8508098d284f14.html"
+    ],
+    "大雁塔": ["https://en.xa.gov.cn/CultureTravel/Attractions/1691691504798126082.html"],
+    "大雁塔北广场": ["https://qjxq.xa.gov.cn/zjqj/gyqj/tsqj/5df21c5c65cbd81235fc1faa.html"],
+    "大唐不夜城": [
+      "https://en.xa.gov.cn/MediaCenter/News/2018628718880665602.html",
+      "https://qjxq.xa.gov.cn/xwzx/xwdt/1985281022030794754.html"
+    ],
+    "大唐芙蓉园": [
+      "https://en.xa.gov.cn/MediaCenter/News/2022258237097160706.html",
+      "https://qjxq.xa.gov.cn/zjqj/qyts/5df21c46f99d657750e6dde3.html"
+    ],
+    "曲江池遗址公园": [
+      "https://qjxq.xa.gov.cn/zjqj/gyqj/tsqj/5df21c6365cbd81235fc2049.html",
+      "https://en.xa.gov.cn/MediaCenter/News/1881633030645809154.html"
+    ],
+    "曲江寒窑遗址公园": ["https://qjxq.xa.gov.cn/xwzx/xwdt/2036011873041653761.html"],
+    "西安回民街": [
+      "https://en.xa.gov.cn/MediaCenter/News/1691691374623707139.html",
+      "https://en.xa.gov.cn/ztzl/Xianstourismboom/AttractionsInXi%27an/1958833738536779778.html",
+      "https://www.eco.gov.cn/news_info/44650.html"
+    ],
+    "永兴坊": ["https://en.xa.gov.cn/MediaCenter/News/1691691394550845442.html"]
+  },
+  "localFlavors": {
+    "肉夹馍": {
+      "english": "Roujiamo",
+      "source": "https://en.xa.gov.cn/MediaCenter/News/1691691374623707139.html"
+    },
+    "牛羊肉泡馍": {
+      "english": "Beef or mutton paomo",
+      "source": "https://en.xa.gov.cn/MediaCenter/News/1691691394550845442.html"
+    },
+    "油泼面": {
+      "english": "Youpo noodles",
+      "source": "https://en.xa.gov.cn/MediaCenter/News/1691691394550845442.html"
+    },
+    "biangbiang面": {
+      "english": "Biangbiang noodles",
+      "source": "https://en.xa.gov.cn/CultureTravel/Food%26Retail/2068994898212159490.html"
+    }
+  }
+}

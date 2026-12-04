@@ -1,5 +1,6 @@
 package com.elsewhere;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -30,7 +31,8 @@ class ChinaGeography {
     }
 
     record Fact(City city, String locality) {}
-    record PointOfInterest(String name, String category, String source) {}
+    record PointOfInterest(String name, String category, String source,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) String visitHint) {}
     private record Division(int level, String code, String parent, String name, String shortName, String pinyin) {}
 
     private static final Map<String, String> PROVINCE_NAMES = Map.of(
@@ -104,14 +106,17 @@ class ChinaGeography {
                 var fields = line.split("\t", -1);
                 var city = citiesByCode.get(fields[0]);
                 if (city == null) throw new IllegalStateException("Unknown city for verified POI: " + fields[0]);
+                String visitHint = fields.length > 5 && !fields[5].isBlank() ? fields[5].strip() : null;
                 poisByCity.computeIfAbsent(city, ignored -> new ArrayList<>())
-                        .add(new PointOfInterest(fields[1], fields[2], fields[3]));
-                if (fields.length > 4 || qualifiers(normalized(fields[1]), city)) {
+                        .add(new PointOfInterest(fields[1], fields[2], fields[3], visitHint));
+                boolean hasAliases = fields.length > 4 && !fields[4].isBlank();
+                if (hasAliases || qualifiers(normalized(fields[1]), city)) {
                     poiOwners.computeIfAbsent(normalized(fields[1]), ignored -> new ArrayList<>()).add(city);
                 }
-                if (fields.length > 4) {
+                if (hasAliases) {
                     for (String alias : fields[4].split("\\|")) {
-                        poiOwners.computeIfAbsent(normalized(alias), ignored -> new ArrayList<>()).add(city);
+                        String key = normalized(alias);
+                        if (!key.isEmpty()) poiOwners.computeIfAbsent(key, ignored -> new ArrayList<>()).add(city);
                     }
                 }
             });
