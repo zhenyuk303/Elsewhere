@@ -56,8 +56,6 @@ class PlannerAssistant {
             """;
     private static final Pattern ORIGIN = Pattern.compile(
             "(?:从|由)[\\p{IsHan}]{2,12}?(?=出发|前往|飞往|到|去)|(?i:\\bfrom\\s+[^,.;!?]+?(?=\\s+to\\b|[,.;!?]|$))");
-    private static final Pattern OMITTED_DESTINATION = Pattern.compile(
-            "(?i)(?:不要(?:把|去|安排)|别(?:把|去|安排)|不去|不安排|排除|\\b(?:exclude|avoid|skip|do not include)\\s+)[^，。！？；,.!?;\\n]+");
     private static final Pattern DEFERRED_DESTINATION = Pattern.compile(
             "(?:^|[，。！？；,.!?;\\n])[^，。！？；,.!?;\\n]+?(?:留到下次|下次再(?:去|看|安排)|改天再(?:去|看|安排))(?=$|[，。！？；,.!?;\\n])");
     private static final Pattern DURATION_REPLY = Pattern.compile(
@@ -67,6 +65,10 @@ class PlannerAssistant {
             "(?i)帮我选|你来选|你选|任选|挑一[个座]城市|随便选|\\b(?:pick|choose|suggest)\\s+(?:a|one)\\s+city\\b");
     private static final Pattern DAY_EDIT = Pattern.compile("第[一二三四五六七1-7]天|(?i:\\bday\\s+[1-7]\\b)");
     private record Generated(AssistantController.Reply reply, String invalidFields) {}
+    private enum Rejection { STRUCTURE, CITY, ROUTE }
+    private record Reviewed(AssistantController.Reply accepted, String correction, Rejection rejection) {
+        private Reviewed(AssistantController.Reply accepted) { this(accepted, "", null); }
+    }
     private final ObjectMapper json;
     private final Validator validator;
     private final ChatModelProvider model;
@@ -87,6 +89,7 @@ class PlannerAssistant {
 
     AssistantController.Reply answer(AssistantTravelPlan currentPlan, List<AssistantController.Message> history) {
         String latestRequest = history.getLast().content().strip();
+        var route = new PlannerRouteConstraints(currentPlan, latestRequest);
         var facts = requestedFacts(latestRequest);
         if (facts.isEmpty() && DURATION_REPLY.matcher(latestRequest).find()) {
             for (int index = history.size() - 2; index >= 0 && facts.isEmpty(); index--) {
@@ -105,11 +108,11 @@ class PlannerAssistant {
                         : "Which city would you like to visit in " + provinces.getFirst() + "?", null);
             }
         }
-        var requested = facts.isEmpty() && current != null && DAY_EDIT.matcher(latestRequest).find() ? List.of(current)
+        var requested = facts.isEmpty() && current != null && (route.scoped() || DAY_EDIT.matcher(latestRequest).find()) ? List.of(current)
                 : facts.stream().map(ChinaGeography.Fact::city).distinct().toList();
         var messages = new ArrayList<ChatModelProvider.Message>();
         try {
-            String instructions = PLANNER_INSTRUCTIONS;
+            String instructions = PLANNER_INSTRUCTIONS + route.instructions();
             if (!facts.isEmpty() || current != null) {
                 var placeCity = requested.size() == 1 ? requested.getFirst() : requested.isEmpty() ? current : null;
                 var localPlaces = placeCity == null ? List.of() : geography.pointsOfInterest(placeCity);
@@ -133,32 +136,45 @@ class PlannerAssistant {
         } catch (IOException ex) {
             throw failure(HttpStatus.BAD_GATEWAY, "Could not prepare the current itinerary.");
         }
-        var generated = generate(messages);
-        var reply = generated.reply();
-        if (reply != null && reply.plan() == null) return reply;
-        if (reply != null && requested.size() > 1) return clarify(requested, latestRequest);
-        var checked = reply == null ? null : checkCity(reply, requested);
-        if (checked != null) return checked;
-        var selectedCity = reply == null ? null : resolvedCity(reply.plan(), requested);
-        String conflicts = selectedCity == null ? "" : conflictingStops(reply.plan(), selectedCity).stream()
-                .map(stop -> stop + " belongs to " + geography.otherOwners(selectedCity, stop).stream()
-                        .map(ChinaGeography.City::name).collect(Collectors.joining(" / ")))
-                .collect(Collectors.joining(". "));
-        String correction = reply == null
-                ? "The last output failed validation for " + generated.invalidFields()
-                        + ". Follow the specified JSON shape, field sizes and non-overlapping times."
-                : "Generate again with the requested city and consistent title, destination, city, province and mapCity. "
-                        + "Replace stops located in other cities. Ask a follow-up if unsure. "
-                        + (conflicts.isEmpty() ? "" : "Verified POI corrections: " + conflicts + ".");
-        messages.set(0, new ChatModelProvider.Message("system", messages.getFirst().content() + "\n" + correction));
-        var retried = generate(messages).reply();
-        if (retried == null) throw invalidItinerary();
-        if (retried.plan() != null && requested.size() > 1) return clarify(requested, latestRequest);
-        checked = checkCity(retried, requested);
-        if (checked != null) return checked;
+        var first = review(generate(messages), requested, route, latestRequest);
+        if (first.accepted() != null) return first.accepted();
+        messages.set(0, new ChatModelProvider.Message("system", messages.getFirst().content() + "\n" + first.correction()));
+        var retried = review(generate(messages), requested, route, latestRequest);
+        if (retried.accepted() != null) return retried.accepted();
+        if (retried.rejection() == Rejection.ROUTE || first.rejection() == Rejection.ROUTE) {
+            throw failure(HttpStatus.BAD_GATEWAY, ChinaGeography.hasHan(latestRequest)
+                    ? "没能生成符合要求的新路线，请指定一个想去的景点后再试。"
+                    : "The itinerary did not meet the stop or day requirements. Name a different place and try again.");
+        }
+        if (retried.rejection() == Rejection.STRUCTURE) throw invalidItinerary();
         throw failure(HttpStatus.BAD_GATEWAY, ChinaGeography.hasHan(latestRequest)
                 ? "没能确认行程的城市，请补充省份和城市后再试。"
                 : "The itinerary city could not be verified. Please specify the province and city and try again.");
+    }
+
+    private Reviewed review(Generated generated, List<ChinaGeography.City> requested, PlannerRouteConstraints route,
+                            String request) {
+        var reply = generated.reply();
+        if (reply == null) {
+            return new Reviewed(null, "The last output failed validation for " + generated.invalidFields()
+                    + ". Follow the specified JSON shape, field sizes and non-overlapping times.", Rejection.STRUCTURE);
+        }
+        if (reply.plan() != null && requested.size() > 1) return new Reviewed(clarify(requested, request));
+        var assembled = new AssistantController.Reply(reply.answer(), route.preserveDays(reply.plan()));
+        var checked = checkCity(assembled, requested);
+        if (checked != null) {
+            String issue = route.violation(checked.plan());
+            return issue.isEmpty() ? new Reviewed(checked) : new Reviewed(null,
+                    "The previous itinerary was rejected. " + issue + " Return a complete corrected itinerary.", Rejection.ROUTE);
+        }
+        var city = resolvedCity(assembled.plan(), requested);
+        String conflicts = city == null ? "" : conflictingStops(assembled.plan(), city).stream()
+                .map(stop -> stop + " belongs to " + geography.otherOwners(city, stop).stream()
+                        .map(ChinaGeography.City::name).collect(Collectors.joining(" / ")))
+                .collect(Collectors.joining(". "));
+        return new Reviewed(null, "Generate again with the requested city and consistent title, destination, city, province and mapCity. "
+                + "Replace stops located in other cities. Ask a follow-up if unsure. "
+                + (conflicts.isEmpty() ? "" : "Verified POI corrections: " + conflicts + "."), Rejection.CITY);
     }
 
     private List<ChinaGeography.Fact> requestedFacts(String text) {
@@ -167,7 +183,7 @@ class PlannerAssistant {
 
     private static String destinationText(String text) {
         String currentTrip = DEFERRED_DESTINATION.matcher(text).replaceAll(" ");
-        return ORIGIN.matcher(OMITTED_DESTINATION.matcher(currentTrip).replaceAll(" ")).replaceAll(" ");
+        return ORIGIN.matcher(PlannerRouteConstraints.withoutExclusions(currentTrip)).replaceAll(" ");
     }
 
     private Generated generate(List<ChatModelProvider.Message> messages) {
