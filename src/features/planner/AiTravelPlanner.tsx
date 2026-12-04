@@ -2,12 +2,26 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AssistantConversation } from '../assistant/AssistantConversation'
 import { GuideItinerary } from '../guides/GuideItinerary'
 import type { GuideDraft } from '../guides/guidesData'
+import { travelRequest } from '../travel/travelApi'
 import { animateCardEntrance } from '../transition/animateCardEntrance'
 import { PlannerMapPreview } from './PlannerMapPreview'
 import { createPlannerGuideDraft, toGuideDays, type TravelPlan } from './plannerPlan'
 import { usePlannerColumns } from './usePlannerColumns'
 import { usePlannerWorkspace } from './usePlannerWorkspace'
 import './ai-travel-planner.css'
+
+const providerLabels = { private: '自托管', deepseek: 'DeepSeek', none: '未配置' }
+const statusLabels = { online: '在线', offline: '不可用', configured: '已配置', unconfigured: '未配置' }
+type PlannerStatus = { provider: keyof typeof providerLabels; status: keyof typeof statusLabels }
+
+function providerMessage(value: PlannerStatus | undefined) {
+  if (!value) return '暂时无法确认规划模型状态。'
+  if (value.provider === 'none') return '规划模型未配置。'
+  if (value.provider === 'private' && value.status === 'offline') {
+    return '自托管规划模型不可用。请检查 SSH 隧道和模型服务。'
+  }
+  return `规划模型 ${providerLabels[value.provider]} · ${statusLabels[value.status]}`
+}
 
 function SparkleIcon() {
   return (
@@ -67,6 +81,7 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   const map = useRef<HTMLElement>(null)
   const itineraryScroll = useRef<HTMLDivElement>(null)
   const [editingPlan, setEditingPlan] = useState(false)
+  const [providerStatus, setProviderStatus] = useState<PlannerStatus>()
   const saved = usePlannerWorkspace()
   const currentPlan = saved.plan ?? undefined
   const conversation = saved.conversation
@@ -75,6 +90,26 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
   }, [])
+
+  useEffect(() => {
+    let current: AbortController | undefined
+    async function refresh() {
+      current?.abort()
+      const request = new AbortController()
+      current = request
+      try {
+        const value = await travelRequest<PlannerStatus>('/assistant/planner-status', 'GET', undefined, request.signal)
+        if (request.signal.aborted) return
+        const valid = value && Object.hasOwn(providerLabels, value.provider) && Object.hasOwn(statusLabels, value.status)
+        setProviderStatus(valid ? value : undefined)
+      } catch {
+        if (!request.signal.aborted) setProviderStatus(undefined)
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 25_000)
+    return () => { window.clearInterval(timer); current?.abort() }
+  }, [saved.error, saved.failedSubmissions])
 
   useLayoutEffect(() => animateCardEntrance(workspace.current, '.planner-panel'), [])
 
@@ -120,6 +155,7 @@ export function AiTravelPlanner({ onBack, onSaveToGuides }: {
           aria-labelledby="planner-assistant-title" ref={assistant}>
           <header className="planner-panel-header">
             <h2 id="planner-assistant-title"><SparkleIcon />AI Assistant</h2>
+            <p className="planner-provider-status" role="status" lang="zh-CN">{providerMessage(providerStatus)}</p>
           </header>
           {editingPlan && (
             <div className="planner-editing">

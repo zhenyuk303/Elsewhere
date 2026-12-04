@@ -5,6 +5,7 @@ const { mkdirSync } = require('node:fs')
 const path = require('node:path')
 const { startGateway, windowHeader } = require('./gateway.cjs')
 const { Services } = require('./services.cjs')
+const { readAiSsh } = require('./ai-ssh.cjs')
 
 app.setName('Elsewhere')
 app.setAppUserModelId('com.elsewhere.desktop')
@@ -14,6 +15,8 @@ mkdirSync(path.join(data, 'browser'), { recursive: true })
 app.setPath('userData', path.join(data, 'browser'))
 
 const resources = path.join(process.resourcesPath, 'elsewhere')
+const provisionAccounts = process.argv.includes('--provision-local-accounts')
+const resetPasswords = process.argv.includes('--reset-local-passwords')
 const windowKey = randomBytes(32).toString('hex')
 const backendKey = randomBytes(32).toString('hex')
 let window
@@ -37,7 +40,8 @@ async function readSettings() {
       !/^[a-zA-Z0-9_.-]{1,32}$/.test(mysql.username ?? ''))) {
     throw new Error('Invalid settings for an existing loopback MySQL instance.')
   }
-  return { port, mysql: mysql ? { port: mysql.port, database: mysql.database, username: mysql.username } : undefined }
+  return { port, mysql: mysql ? { port: mysql.port, database: mysql.database, username: mysql.username } : undefined,
+    aiSsh: readAiSsh(value.aiSsh) }
 }
 
 function showStatus(title, message) {
@@ -71,6 +75,7 @@ function authorizeOrOpen(value) {
 }
 
 async function start() {
+  if (resetPasswords && !provisionAccounts) throw new Error('Use --provision-local-accounts to reset local passwords.')
   const settings = await readSettings()
   await fs.copyFile(path.join(resources, 'services.properties.example'), path.join(data, 'services.properties.example'))
   window = new BrowserWindow({
@@ -127,7 +132,10 @@ async function start() {
       message: `Port ${settings.port} is unavailable. Elsewhere will start on another port. Social login is disabled for this launch.`,
     }).catch(() => {})
   }
-  const backendPort = await services.start(gateway.origin, oauthAvailable)
+  const backendPort = await services.start(gateway.origin, oauthAvailable, provisionAccounts ? {
+    password: process.env.ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD,
+    resetPasswords,
+  } : null)
   if (quitting) return
   gateway.setBackend(backendPort)
   await window.loadURL(gateway.origin)

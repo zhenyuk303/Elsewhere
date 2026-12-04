@@ -143,12 +143,12 @@ Invoke-Checked (Join-Path $mysqlBin 'mysqld.exe') @('--no-defaults','--version')
 Invoke-Checked (Join-Path $payload 'java/bin/java.exe') @('-version')
 
 Write-Host 'Building the Windows application.'
-foreach ($file in @('package.json','main.cjs','gateway.cjs','services.cjs','builder.cjs')) {
+foreach ($file in @('package.json','main.cjs','gateway.cjs','services.cjs','ai-ssh.cjs','builder.cjs')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $appDir
 }
 $lock = Join-Path $PSScriptRoot 'package-lock.json'
 if (Test-Path -LiteralPath $lock) { Copy-Item -LiteralPath $lock -Destination $appDir }
-foreach ($file in @('services.properties.example','WINDOWS.md')) {
+foreach ($file in @('services.properties.example','WINDOWS.md','import-services.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $payload
 }
 & (Join-Path $PSScriptRoot 'build-icon.ps1') -Source (Join-Path $root 'src/assets/brand/elsewhere-logo.png') -Destination (Join-Path $payload 'elsewhere.ico')

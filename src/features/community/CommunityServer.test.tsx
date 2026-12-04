@@ -12,6 +12,7 @@ const post = (id: string, title: string) => ({
 afterEach(() => {
   vi.unstubAllGlobals()
   window.localStorage.clear()
+  window.history.replaceState(null, '', window.location.pathname)
 })
 
 it('loads an editorial post returned by Search AI from the server when it is outside the current feed', async () => {
@@ -214,6 +215,25 @@ it('migrates legacy editorial activity before reading the feed and saves new lik
   fireEvent.click(like)
   await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'))
   expect(fetch).toHaveBeenCalledWith('/api/community/posts/ne-summer-palace/like', expect.objectContaining({ method: 'PUT' }))
+})
+
+it('opens live chat from a promoted editorial author profile', async () => {
+  const editorial = { ...post('ne-summer-palace', 'Summer Palace'), ownerId: 91, publishedAt: null,
+    editorial: { subject: 'Summer Palace', authorId: 'sample:writer', accountEnabled: true } }
+  const fetch = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/community/posts?')) return Response.json({ posts: [editorial], nextCursor: null })
+    if (path === '/api/community/posts/ne-summer-palace') return Response.json(editorial)
+    if (path.includes('/authors/')) return Response.json([editorial])
+    if (path.endsWith('/91/messages')) return Response.json({ messages: [], hasMore: false })
+    if (path.endsWith('/91/presence')) return Response.json({ status: 'offline' })
+    return Response.json([])
+  })
+  vi.stubGlobal('fetch', fetch)
+  render(<CommunityPage ownerId={1} username="Reader" persistent />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Read Summer Palace' }))
+  fireEvent.click(await screen.findByRole('button', { name: "View Writer's profile" }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Message' }))
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/community/direct/91/messages', expect.anything()))
 })
 
 it('preserves a comment after a failed save and retries with the same request ID', async () => {

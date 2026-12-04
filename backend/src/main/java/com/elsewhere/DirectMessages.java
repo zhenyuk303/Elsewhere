@@ -38,8 +38,7 @@ class DirectMessages {
 
     void requirePeer(long owner, long peer) {
         if (owner == peer || jdbc.queryForList("""
-                SELECT id FROM users u WHERE id=? AND NOT EXISTS
-                    (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
+                SELECT id FROM users WHERE id=? AND username_key NOT LIKE 'editorial:%'
                 """, Long.class, peer).isEmpty()) throw missing();
     }
 

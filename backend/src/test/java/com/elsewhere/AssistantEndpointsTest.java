@@ -1,19 +1,33 @@
 package com.elsewhere;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.http.Cookie;
 import jakarta.validation.Validator;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,8 +40,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({AssistantController.class, AmapController.class, AmapItineraryController.class})
-@TestPropertySource(properties = {"AMAP_JS_KEY=test-public-key", "AMAP_SECURITY_JS_CODE=test-server-code"})
+@Import(PrivateAiModels.class)
+@TestPropertySource(properties = {
+        "AMAP_JS_KEY=test-public-key", "AMAP_SECURITY_JS_CODE=test-server-code",
+        "ELSEWHERE_PLANNER_MODEL_KEY=local-probe-test-key", "ELSEWHERE_SEARCH_MODEL_URL=",
+        "DEEPSEEK_ELSE_API_KEY=test-fallback-key"
+})
 class AssistantEndpointsTest {
+    private static final AtomicInteger PROBE_STATUS = new AtomicInteger(200);
+    private static final AtomicReference<String> PROBE_REQUEST = new AtomicReference<>();
+    private static HttpServer upstream;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired Validator validator;
@@ -38,10 +60,67 @@ class AssistantEndpointsTest {
 
     private final Cookie session = new Cookie(AuthController.COOKIE, "test-session");
 
+    @DynamicPropertySource
+    static void provider(DynamicPropertyRegistry registry) {
+        try {
+            upstream = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        upstream.createContext("/gateway/v1/models", exchange -> {
+            try (exchange) {
+                PROBE_REQUEST.set(exchange.getRequestMethod() + " " + exchange.getRequestURI()
+                        + " " + exchange.getRequestHeaders().getFirst("Authorization"));
+                exchange.sendResponseHeaders(PROBE_STATUS.get(), -1);
+            }
+        });
+        upstream.start();
+        registry.add("ELSEWHERE_PLANNER_MODEL_URL", () -> "http://127.0.0.1:" + upstream.getAddress().getPort()
+                + "/gateway/v1/chat/completions");
+    }
+
+    @AfterAll
+    static void stopProvider() {
+        if (upstream != null) upstream.stop(0);
+    }
+
     @BeforeEach
     void accounts() {
         when(auth.requireUser("test-session")).thenReturn(new AuthService.User(1L, "reader"));
         when(auth.requireUser(isNull())).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in"));
+    }
+
+    @Test
+    void plannerStatusRequiresSessionAndProbesTheConfiguredModelsUrl() throws Exception {
+        PROBE_STATUS.set(200);
+        PROBE_REQUEST.set(null);
+        mvc.perform(get("/api/assistant/planner-status")).andExpect(status().isUnauthorized());
+        assertThat(PROBE_REQUEST.get()).isNull();
+        mvc.perform(get("/api/assistant/planner-status").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"provider":"private","status":"online"}
+                        """, JsonCompareMode.STRICT));
+        assertThat(PROBE_REQUEST.get()).isEqualTo("GET /gateway/v1/models Bearer local-probe-test-key");
+    }
+
+    @Test
+    void plannerStatusReportsRejectedPrivateProbeWithoutSwitchingProviders() throws Exception {
+        PROBE_STATUS.set(401);
+        mvc.perform(get("/api/assistant/planner-status").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"provider":"private","status":"offline"}
+                        """, JsonCompareMode.STRICT));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"test-fallback-key,deepseek,configured", "' ',none,unconfigured"})
+    void plannerStatusUsesFallbackKeyPresenceWhenPrivateModelIsAbsent(String key, String provider, String status) {
+        var models = new PrivateAiModels(json, new MockEnvironment().withProperty("DEEPSEEK_ELSE_API_KEY", key));
+        var response = models.plannerStatus();
+        assertThat(response.provider()).isEqualTo(provider);
+        assertThat(response.status()).isEqualTo(status);
     }
 
     @Test

@@ -40,14 +40,46 @@
 
 在同一目录把 `services.properties.example` 复制为 `services.properties`，加入 `DB_PASSWORD=本机数据库账号密码`。启动时沿用现有项目的幂等建表流程。已有 MySQL 实例独立运行。删除 `desktop.json` 中的 `mysql` 配置可切回独立实例，两套数据分别保留。
 
-## OAuth 和 AI 配置
+## 本机服务配置
 
-首次启动后将数据目录中的 `services.properties.example` 复制为 `services.properties` 并填写配置。修改后重启 Elsewhere。配置放在后端使用的本机文件，团队发布时由管理员分别配置。
+每台电脑由当前 Windows 用户在 `%LOCALAPPDATA%\Elsewhere\services.properties` 配置服务，修改后重启 Elsewhere。首次启动会在同一目录放置模板 `services.properties.example`，可复制模板后填写所需项目。配置文件包含服务凭据，请保存在该用户的数据目录。
+
+已有开发环境时，可从仓库根目录运行下面的命令，将当前 PowerShell 进程和原有开发配置中的模型、高德地图、联网搜索及 OAuth 配置导入当前用户的数据目录。
+
+```powershell
+pwsh -File .\desktop\import-services.ps1 -SourceEnvFile .\backend\.env -FromEnvironment
+```
+
+按实际配置来源保留 `-SourceEnvFile`、`-FromEnvironment` 或同时使用两项。使用了自定义 Elsewhere 数据目录时，用 `-DataDir` 指定同一个绝对路径。导入器保留已有非空配置，填补空白和缺失项。需要 Redis 时，根据下方说明填写独立服务的连接配置。
 
 - Google Web 应用回调使用 `http://127.0.0.1:45173/api/auth/oauth/google/callback`。GitHub OAuth App 回调使用 `http://127.0.0.1:45173/api/auth/oauth/github/callback`。系统浏览器授权后回桌面窗口。修改 `desktop.json` 的 `port` 时，同步更新提供方回调。默认端口被占用时，应用会在备用端口启动并提示该次启动的 OAuth 状态。
+- 继续使用已有数据库和原 OAuth 账号时，为原有 Google 或 GitHub 客户端登记桌面回调，并填写对应的 `CLIENT_ID_*`、`CLIENT_SECRET_*`。Elsewhere 按提供方、客户端 ID 和账号识别登录身份。
 - 分别填写 `ELSEWHERE_PLANNER_MODEL_URL`、`ELSEWHERE_PLANNER_MODEL_ID`、`ELSEWHERE_SEARCH_MODEL_URL` 和 `ELSEWHERE_SEARCH_MODEL_ID`。URL 使用完整的 `/v1/chat/completions` 路径。配置对应的 Bearer Key，或使用共同的 `ELSEWHERE_PRIVATE_AI_KEY`。
-- 如果模型仍部署在 836 回环地址，用已有 SSH 转发服务映射本机端口，再配置对应模型 URL。例如规划端口 `18182`、问答端口 `18183`。发布安装程序不需要访问 836，模型仍由原有部署维护。
+- 如果模型只监听远程主机的回环地址，可由桌面版建立 SSH 转发。请先在本机用 OpenSSH 验证远程主机指纹，把允许登录的专用密钥留在当前 Windows 用户目录。将下方的 `aiSsh` 对象合并进数据目录的 `desktop.json`，填写远程端口。`searchPort` 可以省略，只启用 Guides AI 的转发。修改后重启 Elsewhere。
 - 更新兼容 OpenAI Chat Completions 的模型时，替换服务侧模型或调整这里的 URL、ID 和 Key，重启 Elsewhere 即可。AI 不可达时按原有界面提示重试，浏览、账号和非 AI 的数据功能仍使用本机服务。
+- DeepSeek 使用 `DEEPSEEK_ELSE_API_KEY`，可用 `ELSEWHERE_DEEPSEEK_MODEL` 指定模型。Tavily 使用 `ELSEWHERE_WEB_SEARCH_API_KEY`。高德地图读取 `AMAP_JS_KEY`、`AMAP_SECURITY_JS_CODE` 和 `AMAP_WEB_KEY`，分别用于加载地图、验证地图请求及调用路线服务。
+- Redis 在线状态需要已运行的 Redis 实例。将 `REDIS_HOST` 和 `REDIS_PORT` 设为该实例的地址和端口，如需认证再填写 `REDIS_PASSWORD`。每套独立 MySQL 使用独立的 Redis 实例，或在同一个支持逻辑数据库的 Redis 实例中配置独立的 `REDIS_DATABASE`。
+
+```json
+{
+  "aiSsh": {
+    "host": "model.example.com",
+    "user": "model-operator",
+    "port": 22,
+    "identityFile": "C:/Users/your-name/.ssh/elsewhere-model",
+    "plannerPort": 18082,
+    "searchPort": 18083
+  }
+}
+```
+
+配置 `aiSsh` 后，桌面会为所选模型使用空闲回环端口，并在连接断开后定期重连。该配置为所选模型提供 URL，模型 ID 和 API Key 仍从 `services.properties` 读取。自部署服务需提供 `/v1/models` 与 `/v1/chat/completions`，模型服务通过回环地址接入时，可以使用仅由 SSH 保护的无 API Key 部署。Guides AI 显示当前提供方和自部署服务连接状态。配置了自部署规划模型时，SSH 或模型服务不可用会显示提示，规划请求不会切换提供方。桌面版退出时会关闭它自己启动的 SSH 转发。
+
+## 启用本机社区测试账号
+
+社区预设作者可使用拼音账号登录。先退出当前 Elsewhere，在本机 PowerShell 把测试密码放入当前进程的 `ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD` 环境变量，再用 `--provision-local-accounts` 启动安装版。作者继续关联原来的帖子、关注和私人笔记，作者主页的 **Message** 会进入实时私信。执行一次后，常规启动即可使用这些账号。安装文件本身不包含测试密码。
+
+这个操作仅适用于桌面应用托管的 MySQL。`--reset-local-passwords` 会同时重设该数据目录中已有账号的密码并注销旧会话。执行前，应用把原用户名及密码哈希备份为同一数据目录下的 `account-credentials-*.dpapi`，由当前 Windows 用户保护。仅在有权限修改的本机测试数据库上使用共享测试密码。
 
 ## 构建与发布
 

@@ -198,8 +198,9 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
   const profileContact = authorProfile && communityAuthor(authorProfile.post)
   const profileId = profileContact?.id
   const profileFollowed = !!profileContact && social.following.some(contact => contact.id === profileContact.id)
-  const profilePeer = persistent && profileId?.startsWith('account:') && authorProfile?.post.ownerId !== ownerId
-    ? authorProfile?.post.ownerId ?? undefined : undefined
+  const profilePost = authorProfile?.post
+  const profilePeer = persistent && (profileId?.startsWith('account:') || profilePost?.editorial?.accountEnabled)
+    && profilePost?.ownerId !== ownerId ? profilePost?.ownerId ?? undefined : undefined
   const label = section === 'feed' ? 'Community' : sections.find(option => option.id === section)?.label
 
   useEffect(() => {

@@ -36,11 +36,14 @@ async function freePort() {
   return port
 }
 
-async function start(data, debugPort) {
+async function start(data, debugPort, provision = false) {
   const windows = process.env.SystemRoot
   const runtimeEnv = { ...process.env, JAVA_HOME: '', PATH: `${path.join(windows, 'System32')};${windows}`,
     ELSEWHERE_DATA_DIR: data }
-  const child = spawn(path.resolve(exe), [`--remote-debugging-port=${debugPort}`, '--remote-debugging-address=127.0.0.1'], {
+  if (provision) runtimeEnv.ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD = password
+  const args = [`--remote-debugging-port=${debugPort}`, '--remote-debugging-address=127.0.0.1']
+  if (provision) args.push('--provision-local-accounts')
+  const child = spawn(path.resolve(exe), args, {
     env: runtimeEnv, stdio: 'ignore',
   })
   const exited = new Promise(resolve => {
@@ -155,12 +158,13 @@ async function sessionCookie(desktop) {
 
 async function accept(data, model) {
   const debugPort = await freePort()
-  const desktop = await start(data, debugPort)
+  const desktop = await start(data, debugPort, true)
   let photo
   const guideId = randomUUID()
   const postId = randomUUID()
   const image = await fs.readFile(imageFile)
   try {
+    await desktop.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
     assert.equal((await fetch(`${desktop.origin}/api/auth/me`)).status, 403)
     assert.match(await desktop.run('document.title'), /Elsewhere/)
     assert.equal(await desktop.run('typeof window.require'), 'undefined')
@@ -168,7 +172,17 @@ async function accept(data, model) {
     await api(desktop, '/api/auth/oauth/github/start', 503, { method: 'POST' })
     report('desktop window, loopback isolation, and OAuth without provider credentials')
 
+    const ayu = await api(desktop, '/api/auth/login', 200, { method: 'POST', json: {
+      username: 'ayu', password,
+    } })
+    const postByAyu = await api(desktop, '/api/community/posts/ne-summer-palace', 200)
+    assert.equal(postByAyu.ownerId, ayu.id)
+    assert.equal(postByAyu.editorial.accountEnabled, true)
+    await api(desktop, '/api/auth/logout', 204, { method: 'POST' })
+    report('provisioned editorial login owns the original community post')
+
     const a = await registerThroughWindow(desktop)
+    await api(desktop, `/api/community/direct/${ayu.id}/messages`, 200)
     report('registration through the desktop UI')
     const upload = await api(desktop, '/api/footprints/uploads', 201, { method: 'POST', json: {
       totalSize: image.length, type: 'image/png', sha256: sha(image),
@@ -199,6 +213,20 @@ async function accept(data, model) {
     let firstCookie
     if (redisPort) {
       firstCookie = await sessionCookie(desktop)
+      await desktop.run(`new Promise((resolve, reject) => {
+        const url = location.origin.replace('http:', 'ws:') + '/api/community/realtime';
+        const ws = new WebSocket(url);
+        window.acceptanceReceiver = ws;
+        window.acceptanceDelivery = new Promise(delivered => {
+          ws.addEventListener('message', event => {
+            const frame = JSON.parse(event.data);
+            if (frame.type === 'message') delivered(frame.message);
+          });
+        });
+        const timer = setTimeout(() => { ws.close(); reject(new Error('Recipient socket did not open')); }, 8000);
+        ws.onopen = () => { clearTimeout(timer); resolve(true); };
+        ws.onerror = () => { clearTimeout(timer); reject(new Error('Recipient socket failed')); };
+      })`)
       await desktop.command('Network.deleteCookies', { name: firstCookie.name, domain: '127.0.0.1', path: '/api' })
     } else {
       await api(desktop, '/api/auth/logout', 204, { method: 'POST' })
@@ -243,16 +271,38 @@ async function accept(data, model) {
       await desktop.run('window.acceptanceSocket.close()')
     }
     const peer = `/api/community/direct/${a.id}`
-    await api(desktop, `${peer}/messages`, 200, { method: 'POST', json: { clientId: randomUUID(), text: 'Desktop DM' } })
+    const sent = await api(desktop, `${peer}/messages`, 200, { method: 'POST', json: { clientId: randomUUID(), text: 'Desktop DM' } })
     assert.equal((await api(desktop, `${peer}/messages`, 200)).messages[0].text, 'Desktop DM')
     const presence = (await api(desktop, `${peer}/presence`, 200)).status
-    assert.equal(presence, redisPort ? 'offline' : 'unknown')
+    assert.equal(presence, redisPort ? 'online' : 'unknown')
+    if (redisPort) {
+      const delivered = await desktop.run(`Promise.race([window.acceptanceDelivery,
+        new Promise(resolve => setTimeout(() => resolve(null), 8000))])`)
+      assert.equal(delivered?.id, sent.id)
+      assert.equal(delivered?.text, 'Desktop DM')
+      await desktop.run('window.acceptanceReceiver.close()')
+      report('live private-message delivery to the recipient WebSocket')
+    }
     console.log(`OBSERVED Redis presence response: ${presence}`)
     report('WebSocket heartbeat and persistent direct messages')
 
     const plannerRequest = { scope: 'planner', messages: [{ role: 'user', content: 'Plan one day in Hangzhou.' }] }
+    const click = async label => until(() => desktop.run(`(() => {
+      const button = Array.from(document.querySelectorAll('button')).find(item => item.textContent.trim() === ${JSON.stringify(label)});
+      if (!button || button.disabled || button.closest('[inert], [aria-hidden="true"]')) return false;
+      button.click();
+      return true;
+    })()`), 8000)
+    assert.deepEqual(await api(desktop, '/api/assistant/planner-status', 200), { provider: 'private', status: 'offline' })
+    await click('Guides')
+    await click('AI assistant')
+    await until(() => desktop.run("document.querySelector('.planner-provider-status')?.textContent.includes('SSH 隧道')"), 8000)
+    await model.start()
+    await until(() => desktop.run("document.querySelector('.planner-provider-status')?.textContent.includes('在线')"), 35_000)
+    assert.deepEqual(await api(desktop, '/api/assistant/planner-status', 200), { provider: 'private', status: 'online' })
     const plan = await api(desktop, '/api/assistant/chat', 200, { method: 'POST', json: plannerRequest })
     assert.equal(plan.plan.title, 'Desktop fixture itinerary')
+    report('a model started after the app automatically became online in the same planner window')
     const workspace = '/api/assistant/planner-workspace'
     await api(desktop, `${workspace}/messages`, 202, { method: 'POST', json: {
       id: randomUUID(), content: plannerRequest.messages[0].content,
@@ -266,6 +316,9 @@ async function accept(data, model) {
     await api(desktop, '/api/assistant/chat', 200, { method: 'POST', json: searchRequest })
     assert.ok(model.requests.includes('test-planner') && model.requests.includes('test-search'))
     model.offline = true
+    assert.deepEqual(await api(desktop, '/api/assistant/planner-status', 200), { provider: 'private', status: 'offline' })
+    await until(() => desktop.run("document.querySelector('.planner-provider-status')?.textContent.includes('SSH 隧道')"), 35_000)
+    report('Guides desktop window displays the private model and SSH outage notice')
     await api(desktop, '/api/assistant/chat', 503, { method: 'POST', json: plannerRequest })
     await api(desktop, `${workspace}/messages`, 202, { method: 'POST', json: {
       id: randomUUID(), content: 'Add one indoor stop to this itinerary.',
@@ -301,6 +354,12 @@ async function main() {
   const data = await fs.mkdtemp(path.join(path.resolve(parent), 'acceptance-'))
   const model = { offline: false, requests: [] }
   const server = http.createServer(async (request, response) => {
+    if (request.method === 'GET' && request.url === '/v1/models') {
+      if (request.headers.authorization !== 'Bearer local-test-key') { response.writeHead(401).end(); return }
+      response.writeHead(model.offline ? 503 : 200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ data: [{ id: 'test-planner' }, { id: 'test-search' }] }))
+      return
+    }
     const chunks = []
     for await (const chunk of request) chunks.push(chunk)
     const { model: id } = JSON.parse(Buffer.concat(chunks))
@@ -312,17 +371,22 @@ async function main() {
       days: [{ title: 'Lakeside', stops: [{ place: 'West Lake', start: '09:00', end: '11:00', notes: 'Walk along the shore.' }] }],
     } })
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }))
-  }).listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const endpoint = `http://127.0.0.1:${server.address().port}/v1/chat/completions`
+  })
+  const modelPort = await freePort()
+  model.start = async () => {
+    server.listen(modelPort, '127.0.0.1')
+    await once(server, 'listening')
+  }
+  const endpoint = `http://127.0.0.1:${modelPort}/v1/chat/completions`
   await fs.writeFile(path.join(data, 'desktop.json'), JSON.stringify({ port: await freePort() }))
   await fs.writeFile(path.join(data, 'services.properties'), [
     `ELSEWHERE_PLANNER_MODEL_URL=${endpoint}`, 'ELSEWHERE_PLANNER_MODEL_ID=test-planner',
     `ELSEWHERE_SEARCH_MODEL_URL=${endpoint}`, 'ELSEWHERE_SEARCH_MODEL_ID=test-search',
-    'ELSEWHERE_PRIVATE_AI_KEY=local-test-key', `REDIS_PORT=${redisPort || 1}`, '',
+    'ELSEWHERE_PRIVATE_AI_KEY=local-test-key', `REDIS_PORT=${redisPort || 1}`,
+    `REDIS_PASSWORD=${process.env.ELSEWHERE_TEST_REDIS_PASSWORD || ''}`, 'REDIS_DATABASE=1', '',
   ].join('\n'))
   console.log(`Acceptance data: ${data}`)
-  try { await accept(data, model) } finally { server.close() }
+  try { await accept(data, model) } finally { if (server.listening) server.close() }
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1 })

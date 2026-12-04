@@ -8,6 +8,7 @@ const { createInterface } = require('node:readline')
 const { setTimeout: delay } = require('node:timers/promises')
 const { pathToFileURL } = require('node:url')
 const mysql = require('mysql2/promise')
+const { tunnelArguments } = require('./ai-ssh.cjs')
 
 const bind = '127.0.0.1'
 const managedUser = 'elsewhere_app'
@@ -96,11 +97,60 @@ class Services {
     this.abort = new AbortController()
   }
 
-  async start(origin, oauthAvailable) {
+  async start(origin, oauthAvailable, provision = null) {
+    if (provision && (this.settings.mysql || !provision.password)) {
+      throw new Error('Account provisioning requires managed desktop MySQL and ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD.')
+    }
     await fs.mkdir(this.log, { recursive: true })
     const database = this.settings.mysql ?? await this.startMysql()
     this.abort.signal.throwIfAborted()
-    return this.startJava(database, origin, oauthAvailable)
+    if (provision) await this.backupAccounts()
+    if (this.settings.aiSsh) await this.startAiTunnel()
+    return this.startJava(database, origin, oauthAvailable, provision)
+  }
+
+  async startAiTunnel() {
+    const ssh = this.settings.aiSsh
+    const local = { planner: await freePort() }
+    if (ssh.searchPort) {
+      do { local.search = await freePort() } while (local.search === local.planner)
+    }
+    this.abort.signal.throwIfAborted()
+    this.modelArgs = Object.entries(local).map(([scope, port]) =>
+      `--ELSEWHERE_${scope.toUpperCase()}_MODEL_URL=http://${bind}:${port}/v1/chat/completions`)
+    const command = path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'OpenSSH', 'ssh.exe')
+    this.tunnelRun = this.keepAiTunnel(command, tunnelArguments(ssh, local))
+  }
+
+  async keepAiTunnel(command, args) {
+    try {
+      while (!this.abort.signal.aborted) {
+        this.tunnel = spawnLogged(command, args, { cwd: this.data }, path.join(this.log, 'ai-ssh.log'))
+        await this.tunnel.done
+        this.tunnel = undefined
+        await delay(30_000, undefined, { signal: this.abort.signal, ref: false })
+      }
+    } catch (error) {
+      if (!this.abort.signal.aborted) console.error('Unable to run the model SSH tunnel:', error.code)
+    }
+  }
+
+  async backupAccounts() {
+    const { port, keyFile, secret } = this.database
+    const connection = await mysql.createConnection({
+      host: bind, port, user: managedUser, password: secret.app, database: 'elsewhere',
+      serverPublicKey: await fs.readFile(keyFile, 'utf8'), supportBigNumbers: true, bigNumberStrings: true,
+    })
+    try {
+      const [tables] = await connection.query("SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users'")
+      if (!tables.length) return
+      const [accounts] = await connection.query('SELECT id,username,username_key,password_hash FROM users ORDER BY id')
+      const backup = await this.safeStorage.encryptStringAsync(JSON.stringify(accounts))
+      const filename = path.join(this.data, `account-credentials-${Date.now()}.dpapi`)
+      await fs.writeFile(filename, backup, { flag: 'wx', mode: 0o600 })
+    } finally {
+      await connection.end()
+    }
   }
 
   async startMysql() {
@@ -181,7 +231,7 @@ class Services {
     }
   }
 
-  async startJava(database, origin, oauthAvailable) {
+  async startJava(database, origin, oauthAvailable, provision) {
     const { port, username, keyFile, secret } = database
     const url = jdbc(port, database.database, keyFile)
     const callbacks = ['google', 'github'].map(provider =>
@@ -194,6 +244,10 @@ class Services {
       environment.SPRING_DATASOURCE_PASSWORD = secret.app
       environment.ELSEWHERE_DESKTOP_MYSQL_SHUTDOWN = secret.shutdown
     }
+    if (provision) {
+      environment.ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD = provision.password
+      environment.ELSEWHERE_LOCAL_ACCOUNTS_RESET_PASSWORDS = String(provision.resetPasswords)
+    }
     const javaHome = path.join(this.resources, 'java')
     const staticFiles = pathToFileURL(path.join(this.resources, 'web') + path.sep).href
     this.java = spawnLogged(path.join(javaHome, 'bin', 'java.exe'), [
@@ -203,7 +257,7 @@ class Services {
       '--spring.data.redis.port=${REDIS_PORT:1}',
       '--elsewhere.desktop.runtime=true', '--ELSEWHERE_START_LOCAL_MYSQL=false', '--elsewhere.demo.enabled=false',
       '--elsewhere.auth.secure-cookies=false', `--spring.web.resources.static-locations=${staticFiles}`,
-      `--spring.datasource.url=${url}`, `--spring.datasource.username=${username}`, ...callbacks,
+      `--spring.datasource.url=${url}`, `--spring.datasource.username=${username}`, ...callbacks, ...(this.modelArgs ?? []),
     ], { cwd: this.data, env: environment }, path.join(this.log, 'backend.log'))
 
     const lines = createInterface({ input: this.java.stdout })
@@ -235,6 +289,8 @@ class Services {
 
   async stop() {
     this.abort.abort()
+    this.tunnel?.kill()
+    await this.tunnelRun
     if (this.java) {
       this.java.stdin.end()
       await stopChild(this.java, 12_000)

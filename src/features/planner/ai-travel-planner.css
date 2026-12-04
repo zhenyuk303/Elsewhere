@@ -151,6 +151,14 @@
   font-weight: 680;
 }
 
+.planner-provider-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--planner-muted);
+  font-size: .75rem;
+  line-height: 1.35;
+}
+
 .planner-divider {
   position: relative;
   cursor: ew-resize;

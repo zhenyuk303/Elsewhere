@@ -22,6 +22,7 @@ export function usePlannerWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
+  const [failedSubmissions, setFailedSubmissions] = useState(0)
   const [action, setAction] = useState<Action>()
   const [refresh, setRefresh] = useState(0)
   const activeRead = useRef<AbortController | null>(null)
@@ -76,6 +77,7 @@ export function usePlannerWorkspace() {
       return value
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save the planner.')
+      if (next === 'messages') setFailedSubmissions(count => count + 1)
       setRefresh(value => value + 1)
     } finally {
       activeWrite.current = false
@@ -113,6 +115,7 @@ export function usePlannerWorkspace() {
   }
   return {
     ...workspace, conversation, reset,
+    failedSubmissions,
     loading: !workspace,
     writing: !!action,
     undo: () => write('undo'),

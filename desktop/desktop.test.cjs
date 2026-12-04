@@ -4,6 +4,24 @@ const net = require('node:net')
 const { once } = require('node:events')
 const { test } = require('node:test')
 
+test('desktop model tunnel binds both forwards to loopback and requires a known SSH host', () => {
+  const { readAiSsh, tunnelArguments } = require('./ai-ssh.cjs')
+  const path = require('node:path')
+  const identityFile = path.resolve('local ssh key')
+  const settings = readAiSsh({ host: 'model.example.test', user: 'elsewhere', port: 37059,
+    identityFile, plannerPort: 18082, searchPort: 18083 })
+  const args = tunnelArguments(settings, { planner: 18182, search: 18183 })
+  assert.ok(args.includes(identityFile))
+  assert.ok(args.includes('BatchMode=yes'))
+  assert.ok(args.includes('StrictHostKeyChecking=yes'))
+  assert.ok(args.includes('ExitOnForwardFailure=yes'))
+  assert.ok(args.includes('127.0.0.1:18182:127.0.0.1:18082'))
+  assert.ok(args.includes('127.0.0.1:18183:127.0.0.1:18083'))
+  assert.equal(args.at(-1), 'elsewhere@model.example.test')
+  assert.throws(() => readAiSsh({ ...settings, host: '-oProxyCommand=bad' }), /AI SSH/)
+  assert.throws(() => readAiSsh({ ...settings, identityFile: 'relative-key' }), /AI SSH/)
+})
+
 test('desktop gateway fences the backend, relays one bound OAuth callback, and follows an occupied port', async (t) => {
   const { startGateway } = require('./gateway.cjs')
   const backend = http.createServer((req, res) => {

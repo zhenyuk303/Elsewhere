@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AiTravelPlanner } from './AiTravelPlanner'
 
 it('staggers only the three planner cards on entry', () => {
@@ -42,6 +42,7 @@ const twoDayPlan = {
 }
 
 const plannerPath = '/api/assistant/planner-workspace'
+const plannerStatusPath = '/api/assistant/planner-status'
 const empty = { messages: [], plan: null, canUndo: false, routes: null, phase: null, prompt: null, error: null, routeError: null }
 
 function mockReplies(...replies: Array<{ answer: string; plan?: typeof twoDayPlan }>) {
@@ -176,6 +177,7 @@ it('shows the GPU outage in Guidance and restores the failed prompt for retry', 
   const error = 'AI 暂时连不上。如果 GPU 实例未开机，请在开机后重试。'
   let attempted = false
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === plannerStatusPath) return Response.json({ provider: 'private', status: attempted ? 'offline' : 'online' })
     if (url === `${plannerPath}/messages`) {
       attempted = true
       return Response.json({ ...empty, phase: 'CHAT', prompt, revision: 1 })
@@ -184,11 +186,40 @@ it('shows the GPU outage in Guidance and restores the failed prompt for retry', 
     return new Response(null, { status: 503 })
   }))
   render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
+  expect(await screen.findByText(/自托管.*在线/)).toBeVisible()
   await send(prompt)
   const notice = await screen.findByText(/GPU 实例未开机/)
   expect(notice).toHaveAttribute('role', 'alert')
   expect(notice).toHaveClass('assistant-conversation__status')
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(prompt)
+  expect(await screen.findByText(/自托管.*不可用.*SSH 隧道和模型服务/)).toBeVisible()
+})
+
+it('refreshes the configured planner provider while the planner stays open and stops on unmount', async () => {
+  vi.useFakeTimers()
+  let provider = { provider: 'deepseek', status: 'configured' }
+  const fetch = vi.fn(async (url: string) => {
+    if (url === plannerStatusPath) return Response.json(provider)
+    if (url === plannerPath) return Response.json(empty)
+    return new Response(null, { status: 503 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  try {
+    const planner = render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByText(/DeepSeek.*已配置/)).toBeVisible()
+
+    provider = { provider: 'private', status: 'online' }
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(screen.getByText(/自托管.*在线/)).toBeVisible()
+
+    planner.unmount()
+    fetch.mockClear()
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 function setWidth(element: HTMLElement, width: number) {

@@ -3,17 +3,18 @@
 
 # Private models use complete OpenAI-compatible chat completions URLs.
 ELSEWHERE_PLANNER_MODEL_URL=
-ELSEWHERE_PLANNER_MODEL_ID=qwen3-14b-guidance-geo-v2
+# ELSEWHERE_PLANNER_MODEL_ID=qwen3-14b-guidance-geo-v2
 ELSEWHERE_PLANNER_MODEL_KEY=
 ELSEWHERE_SEARCH_MODEL_URL=
-ELSEWHERE_SEARCH_MODEL_ID=qwen3-14b-elsewhere-search
+# ELSEWHERE_SEARCH_MODEL_ID=qwen3-14b-elsewhere-search
 ELSEWHERE_SEARCH_MODEL_KEY=
 ELSEWHERE_PRIVATE_AI_KEY=
 DEEPSEEK_ELSE_API_KEY=
-ELSEWHERE_DEEPSEEK_MODEL=deepseek-flash
+# ELSEWHERE_DEEPSEEK_MODEL=deepseek-flash
 ELSEWHERE_WEB_SEARCH_API_KEY=
+# TAVILY_API_KEY is also supported when ELSEWHERE_WEB_SEARCH_API_KEY is blank.
 
-# Use desktop-specific OAuth developer apps with the callback URLs in the guide.
+# Register the desktop callback URLs with the chosen Google and GitHub clients.
 CLIENT_ID_GOOGLE=
 CLIENT_SECRET_GOOGLE=
 CLIENT_ID_GITHUB=
@@ -23,7 +24,13 @@ CLIENT_SECRET_GITHUB=
 REDIS_HOST=127.0.0.1
 REDIS_PORT=1
 REDIS_PASSWORD=
+REDIS_DATABASE=0
 
+# Use these names for new AMap settings. The importer also recognizes VITE_AMAP_KEY
+# and AMAP_JS_SECURITY_CODE when migrating values from the original environment.
 AMAP_JS_KEY=
 AMAP_SECURITY_JS_CODE=
 AMAP_WEB_KEY=
+
+# For an existing loopback MySQL account selected in desktop.json only.
+# DB_PASSWORD=

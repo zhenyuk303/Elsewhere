@@ -17,11 +17,13 @@ class AssistantController {
     private final AuthService auth;
     private final PlannerAssistant planner;
     private final CommunitySearchAssistant search;
+    private final PrivateAiModels models;
 
-    AssistantController(AuthService auth, PlannerAssistant planner, CommunitySearchAssistant search) {
+    AssistantController(AuthService auth, PlannerAssistant planner, CommunitySearchAssistant search, PrivateAiModels models) {
         this.auth = auth;
         this.planner = planner;
         this.search = search;
+        this.models = models;
     }
 
     public record Message(@NotBlank @Pattern(regexp = "user|assistant") String role,
@@ -33,6 +35,12 @@ class AssistantController {
     public record Reply(@NotBlank @Size(max = 2000) String answer, @Valid AssistantTravelPlan plan,
                         CommunitySearchAssistant.SearchResult search) {
         public Reply(String answer, AssistantTravelPlan plan) { this(answer, plan, null); }
+    }
+
+    @GetMapping("/planner-status")
+    PrivateAiModels.PlannerStatus plannerStatus(@CookieValue(name = AuthController.COOKIE, required = false) String token) {
+        auth.requireUser(token);
+        return models.plannerStatus();
     }
 
     @PostMapping("/chat")

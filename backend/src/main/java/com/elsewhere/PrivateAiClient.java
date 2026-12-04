@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 class PrivateAiClient implements ChatModelProvider {
     private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "localhost", "[::1]");
+    private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(2);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final Semaphore capacity = new Semaphore(1);
     private final ObjectMapper json;
@@ -30,19 +32,49 @@ class PrivateAiClient implements ChatModelProvider {
         this.apiKey = apiKey.strip();
         this.model = model.strip();
         endpoint = url.isBlank() ? null : URI.create(url.strip());
+        boolean loopback = endpoint != null && endpoint.getHost() != null
+                && LOOPBACK.contains(endpoint.getHost().toLowerCase(Locale.ROOT));
         if (endpoint != null && (endpoint.getHost() == null || endpoint.getUserInfo() != null
                 || endpoint.getQuery() != null || endpoint.getFragment() != null
                 || !(endpoint.getScheme().equals("https") || (endpoint.getScheme().equals("http")
-                && LOOPBACK.contains(endpoint.getHost()))))) {
+                && loopback)))) {
             throw new IllegalArgumentException("The private AI URL must use HTTPS or loopback HTTP.");
         }
-        if (endpoint != null && (this.apiKey.isBlank() || this.model.isBlank())) {
-            throw new IllegalArgumentException("The private AI model requires an API key and model ID.");
+        if (endpoint != null && this.model.isBlank()) {
+            throw new IllegalArgumentException("The private AI model requires a model ID.");
+        }
+        if (endpoint != null && !loopback && this.apiKey.isBlank()) {
+            throw new IllegalArgumentException("The remote private AI model requires an API key.");
         }
     }
 
     boolean enabled() {
         return endpoint != null;
+    }
+
+    boolean online() {
+        if (!enabled()) return false;
+        var path = endpoint.getRawPath();
+        URI models;
+        if (path.endsWith("/chat/completions")) {
+            models = endpoint.resolve("../models");
+        } else if (path.endsWith("/chat/completions/")) {
+            models = endpoint.resolve("../../models");
+        } else {
+            return false;
+        }
+        try {
+            var request = requestTo(models).timeout(PROBE_TIMEOUT).GET().build();
+            var response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (var body = response.body()) {
+                return response.statusCode() >= 200 && response.statusCode() < 300;
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (IOException | IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     @Override
@@ -53,8 +85,7 @@ class PrivateAiClient implements ChatModelProvider {
         try {
             var payload = Map.of("model", model, "messages", request.messages(), "max_tokens", request.maxTokens(),
                     "temperature", 0, "stream", false);
-            var outgoing = HttpRequest.newBuilder(endpoint)
-                    .header("Authorization", "Bearer " + apiKey)
+            var outgoing = requestTo(endpoint)
                     .header("Content-Type", "application/json")
                     .timeout(request.timeout())
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)))
@@ -90,6 +121,12 @@ class PrivateAiClient implements ChatModelProvider {
         } finally {
             capacity.release();
         }
+    }
+
+    private HttpRequest.Builder requestTo(URI uri) {
+        var request = HttpRequest.newBuilder(uri);
+        if (!apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
+        return request;
     }
 
     private static ResponseStatusException failure(HttpStatus status, String message) {

@@ -8,7 +8,7 @@ module.exports = {
   directories: { output: process.env.ELSEWHERE_INSTALLER_OUTPUT },
   asar: true,
   npmRebuild: false,
-  files: ['main.cjs', 'gateway.cjs', 'services.cjs', 'package.json'],
+  files: ['main.cjs', 'gateway.cjs', 'services.cjs', 'ai-ssh.cjs', 'package.json'],
   extraResources: [{ from: path.join(__dirname, 'payload'), to: 'elsewhere' }],
   win: { icon: 'payload/elsewhere.ico', target: ['nsis', 'zip'] },
   nsis: {

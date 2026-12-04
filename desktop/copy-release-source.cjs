@@ -6,8 +6,9 @@ const [root, stage] = process.argv.slice(2)
 const frontendRoots = ['index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json',
   'tsconfig.app.json', 'tsconfig.node.json', 'src', 'public']
 const backendRoots = ['backend/pom.xml', 'backend/src/main']
-const files = execFileSync('git', ['ls-files', '-z', '--', ...frontendRoots, ...backendRoots], { cwd: root })
-  .toString('utf8').split('\0').filter(Boolean)
+const files = new Set(execFileSync('git', ['ls-files', '-z', '--', ...frontendRoots, ...backendRoots], { cwd: root })
+  .toString('utf8').split('\0').filter(Boolean))
+files.add('backend/src/main/resources/community/editorial-usernames.json')
 for (const file of files) {
   const parts = file.split('/')
   if (parts.some(part => /^\.env(?:\.|$)|\.local$|\.mv\.db$|\.trace\.db$/i.test(part))) continue

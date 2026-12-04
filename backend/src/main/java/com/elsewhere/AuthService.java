@@ -83,7 +83,7 @@ public class AuthService {
                 SELECT u.id, u.username, u.password_hash, avatar.version AS avatar_version
                 FROM users u LEFT JOIN user_profile_avatars avatar ON avatar.user_id = u.id
                 WHERE u.username_key = ?
-                  AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
+                  AND u.username_key NOT LIKE 'editorial:%'
                 """, (rs, row) -> new Credentials(readUserWithAvatar(rs), rs.getString("password_hash")),
                 usernameKey).stream().findFirst().orElse(null);
         boolean validInput = password != null && !password.isBlank()
@@ -116,7 +116,7 @@ public class AuthService {
                 FROM auth_sessions s JOIN users u ON u.id = s.user_id
                 LEFT JOIN user_profile_avatars avatar ON avatar.user_id = u.id
                 WHERE s.token_hash = ? AND s.expires_at > ?
-                  AND NOT EXISTS (SELECT 1 FROM community_editorial_author_accounts a WHERE a.user_id=u.id)
+                  AND u.username_key NOT LIKE 'editorial:%'
                 """, (rs, row) -> readUserWithAvatar(rs), tokenHash(token), Timestamp.from(Instant.now()))
                 .stream().findFirst().orElseThrow(AuthService::unauthorized);
     }
@@ -136,7 +136,7 @@ public class AuthService {
                 """, (rs, row) -> readUserWithAvatar(rs), provider, appId, providerUserId)
                 .stream().findFirst().orElseGet(() -> createExternalUser(provider, appId, providerUserId));
         if (Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM community_editorial_author_accounts WHERE user_id=?)", Boolean.class, user.id()))) {
+                "SELECT EXISTS (SELECT 1 FROM users WHERE id=? AND username_key LIKE 'editorial:%')", Boolean.class, user.id()))) {
             throw badCredentials();
         }
         return createSession(user, previousToken);
@@ -171,6 +171,11 @@ public class AuthService {
         jdbc.update("INSERT INTO users(username, username_key, password_hash, created_at) VALUES (?, ?, ?, ?)",
                 username, key, passwords.encode(newToken()), Timestamp.from(Instant.now()));
         return findByKey(key).orElseThrow().id();
+    }
+
+    String hashNewPassword(String password) {
+        validateNewPassword(password);
+        return passwords.encode(password);
     }
 
     private Optional<User> findByKey(String key) {

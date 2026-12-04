@@ -36,7 +36,7 @@ class TravelCommunity {
                              List<Photo> photos, List<TravelGuides.Day> itinerary, String itinerarySource) {}
     public record Content(String title, String body, String city, String province, List<Photo> photos, Attachment attachment) {}
     public record Draft(String id, Instant updatedAt, @JsonUnwrapped Content content) {}
-    public record Editorial(String subject, String avatar, String authorId) {}
+    public record Editorial(String subject, String avatar, String authorId, boolean accountEnabled) {}
     public record Post(String id, Long ownerId, String author, Instant publishedAt, int likeCount, boolean liked,
                        @JsonUnwrapped Content content, @JsonInclude(JsonInclude.Include.NON_NULL) Editorial editorial) {
         Post(String id, long ownerId, String author, Instant publishedAt, int likeCount, boolean liked, Content content) {

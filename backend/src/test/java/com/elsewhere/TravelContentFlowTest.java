@@ -46,6 +46,7 @@ class TravelContentFlowTest {
     @Autowired AuthService auth;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EditorialCatalog editorialCatalog;
     @MockitoBean ChatModelProvider model;
 
     @Test
@@ -130,6 +131,26 @@ class TravelContentFlowTest {
         long readerId = auth.requireUser(reader.getValue()).id();
         jdbc.update("UPDATE auth_sessions SET user_id=? WHERE user_id=?", userId, readerId);
         mvc.perform(get("/api/auth/me").cookie(reader)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void promotedEditorialAuthorCanSignInAndReceiveDirectMessagesWithoutChangingPostOwnership() throws Exception {
+        long authorId = jdbc.queryForObject("SELECT user_id FROM community_editorial_author_accounts WHERE author_id=?",
+                Long.class, "sample:阿榆");
+        String password = "Aa1!" + UUID.randomUUID();
+        Cookie oldSession = account("provisioned_mart_fixture");
+        long existingId = auth.requireUser(oldSession.getValue()).id();
+        assertThat(editorialCatalog.provisionDesktopAccounts(password, true)).isEqualTo(91);
+        assertThat(auth.login("provisioned_mart_fixture", password, null).user().id()).isEqualTo(existingId);
+        mvc.perform(get("/api/auth/me").cookie(oldSession)).andExpect(status().isUnauthorized());
+
+        var signedIn = auth.login("ayu", password, null);
+        assertThat(auth.requireUser(signedIn.token()).id()).isEqualTo(authorId);
+        Cookie reader = account("promoted_editorial_reader");
+        mvc.perform(get("/api/community/posts/ne-summer-palace").cookie(reader))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").value(authorId))
+                .andExpect(jsonPath("$.editorial.accountEnabled").value(true));
+        mvc.perform(get("/api/community/direct/{peer}/messages", authorId).cookie(reader)).andExpect(status().isOk());
     }
 
     @Test

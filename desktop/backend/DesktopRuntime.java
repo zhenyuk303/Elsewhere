@@ -8,6 +8,7 @@ import java.security.MessageDigest;
 import java.sql.DriverManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
@@ -19,6 +20,17 @@ import org.springframework.core.Ordered;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "elsewhere.desktop.runtime", havingValue = "true")
 class DesktopRuntime {
+    @Bean
+    ApplicationRunner provisionDesktopAccounts(EditorialCatalog catalog) {
+        return args -> {
+            String password = System.getenv("ELSEWHERE_LOCAL_ACCOUNTS_PASSWORD");
+            if (password == null) return;
+            boolean reset = Boolean.parseBoolean(System.getenv("ELSEWHERE_LOCAL_ACCOUNTS_RESET_PASSWORDS"));
+            int activated = catalog.provisionDesktopAccounts(password, reset);
+            System.out.println("Elsewhere local editorial accounts activated: " + activated);
+        };
+    }
+
     @Bean
     FilterRegistrationBean<Filter> desktopAccess(@Value("${ELSEWHERE_DESKTOP_BACKEND_KEY}") String secret) {
         byte[] expected = secret.getBytes(StandardCharsets.UTF_8);

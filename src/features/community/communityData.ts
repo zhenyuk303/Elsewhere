@@ -32,7 +32,7 @@ export type CommunityPost = CommunityDraftFields & {
   author: string
   publishedAt: string | null
   likeCount: number
-  editorial?: { subject: string; avatar?: string | null; authorId?: string }
+  editorial?: { subject: string; avatar?: string | null; authorId?: string; accountEnabled?: boolean }
 }
 
 export type CommunityLibrary = {

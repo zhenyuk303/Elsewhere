@@ -15,6 +15,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
@@ -23,23 +24,27 @@ class EditorialCatalog {
     private record Seed(String id, String title, String body, String city, String province, String author, String wiki) {}
     private record SeedPhoto(String file, String alt) {}
     private record Author(String id, String name) {}
+    private record Account(long id, String key, String authorId) {}
     record Entry(String id, String title, String body, String city, String province, String author, String wiki,
                  List<TravelCommunity.Photo> photos) {}
 
     private static final TypeReference<List<TravelCommunity.Photo>> PHOTO_LIST = new TypeReference<>() {};
     private static final String SELECT = """
-            SELECT p.*, a.name, a.avatar, account.user_id,
+            SELECT p.*, a.name, a.avatar, account.user_id, (u.username_key NOT LIKE 'editorial:%') AS account_enabled,
                 (SELECT COUNT(*) FROM community_editorial_likes l WHERE l.post_id=p.id) AS likes,
                 EXISTS(SELECT 1 FROM community_editorial_likes l WHERE l.post_id=p.id AND l.user_id=?) AS liked
             FROM community_editorial_posts p JOIN community_editorial_authors a ON p.author_id=a.id
             JOIN community_editorial_author_accounts account ON account.author_id=a.id
+            JOIN users u ON u.id=account.user_id
             """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final AuthService auth;
 
     EditorialCatalog(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate transaction, AuthService auth) throws IOException {
         this.jdbc = jdbc;
         this.json = json;
+        this.auth = auth;
         var batches = new ArrayList<List<Seed>>();
         for (String region : List.of("north-east", "world", "south-west", "south-east"))
             batches.add(readSeed("editorial-" + region, new TypeReference<>() {}));
@@ -104,6 +109,36 @@ class EditorialCatalog {
         }
     }
 
+    @Transactional
+    int provisionDesktopAccounts(String password, boolean resetExistingPasswords) throws IOException {
+        Map<String, String> names = readSeed("editorial-usernames", new TypeReference<>() {});
+        var accounts = jdbc.query("""
+                SELECT u.id,u.username_key,a.author_id FROM users u
+                LEFT JOIN community_editorial_author_accounts a ON a.user_id=u.id ORDER BY u.id FOR UPDATE
+                """, (row, index) -> new Account(row.getLong(1), row.getString(2), row.getString(3)));
+        var claimed = new HashSet<>(accounts.stream().map(Account::key).toList());
+        var placeholders = accounts.stream().filter(account -> account.key.startsWith("editorial:")).toList();
+        for (var account : placeholders) {
+            String name = names.get(account.authorId);
+            if (name == null || !name.matches(AuthService.USERNAME_PATTERN) || !claimed.add(name)) {
+                throw new IllegalStateException("Missing or conflicting username for editorial author " + account.authorId);
+            }
+        }
+        for (var account : accounts) {
+            boolean promote = account.key.startsWith("editorial:");
+            if (!promote && !resetExistingPasswords) continue;
+            String hash = auth.hashNewPassword(password);
+            if (promote) {
+                String name = names.get(account.authorId);
+                jdbc.update("UPDATE users SET username=?,username_key=?,password_hash=? WHERE id=?", name, name, hash, account.id);
+            } else {
+                jdbc.update("UPDATE users SET password_hash=? WHERE id=?", hash, account.id);
+            }
+            jdbc.update("DELETE FROM auth_sessions WHERE user_id=?", account.id);
+        }
+        return placeholders.size();
+    }
+
     List<Entry> entries() {
         return jdbc.query("""
                 SELECT p.id,p.title,p.body,p.city,p.province,a.name,p.subject,p.photos
@@ -159,7 +194,8 @@ class EditorialCatalog {
                 row.getString("province"), photos(row.getString("photos")), null);
         return new TravelCommunity.Post(row.getString("id"), row.getLong("user_id"), row.getString("name"), null, row.getInt("likes"),
                 row.getBoolean("liked"), content,
-                new TravelCommunity.Editorial(row.getString("subject"), row.getString("avatar"), row.getString("author_id")));
+                new TravelCommunity.Editorial(row.getString("subject"), row.getString("avatar"),
+                        row.getString("author_id"), row.getBoolean("account_enabled")));
     };
 
     private String encode(List<TravelCommunity.Photo> photos) {
