@@ -16,7 +16,7 @@ export type CommunityAssistantSearch = {
   communityStatus: SearchStatus
   publishedStatus: SearchStatus
   webStatus: SearchStatus
-  modelStatus: 'ok' | 'unavailable' | 'not_requested'
+  modelStatus: 'ok' | 'offline' | 'unavailable' | 'not_requested'
   posts: RelatedPost[]
   sources: { title: string; url: string; host: string; publishedAt: string; excerpt: string }[]
 }
@@ -58,6 +58,9 @@ export function CommunityAssistantResults({ search, pending, failed, localPosts,
               )
             })}
           </ol>
+        )}
+        {search?.modelStatus === 'offline' && (
+          <p className="assistant-conversation__status" role="status">AI 暂时连不上。如果 GPU 实例未开机，请在开机后重试。已找到的来源仍可查看。</p>
         )}
         {search?.modelStatus === 'unavailable' && <p>AI summary unavailable. Retrieved sources are still shown.</p>}
       </section>

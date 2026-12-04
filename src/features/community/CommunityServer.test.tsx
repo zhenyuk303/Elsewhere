@@ -43,6 +43,24 @@ it('loads an editorial post returned by Search AI from the server when it is out
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/community/editorial/authors/sample%3Awriter/posts', expect.anything()))
 })
 
+it('shows a small GPU outage notice and keeps retrieved posts available', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/assistant/chat') return Response.json({ answer: 'Found a related post.', search: {
+      communityStatus: 'found', publishedStatus: 'empty', webStatus: 'not_requested', modelStatus: 'offline', sources: [],
+      posts: [{ id: firstId, source: 'editorial', title: 'Museum notes', author: 'Writer', location: 'Hefei', excerpt: 'Notes' }],
+    } })
+    return Response.json({ posts: [], nextCursor: null })
+  }))
+  render(<CommunityPage ownerId={1} username="Reader" persistent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Tell me about museums in Hefei.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  const notice = await screen.findByText(/GPU 实例未开机/)
+  expect(notice).toHaveAttribute('role', 'status')
+  expect(screen.getByRole('button', { name: /Museum notes/ })).toBeVisible()
+})
+
 it('uses server cursors for editorial posts and cycles back to the beginning on refresh', async () => {
   const editorial = (number: number) => ({ ...post(`ne-trip-${number}`, `Trip ${number}`), ownerId: null, publishedAt: null })
   let feedRequests = 0

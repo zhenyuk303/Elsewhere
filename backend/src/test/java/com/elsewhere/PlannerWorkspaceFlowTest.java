@@ -107,6 +107,22 @@ class PlannerWorkspaceFlowTest {
     }
 
     @Test
+    void showsProviderOutageAndKeepsThePreviousPlanAndPrompt() throws Exception {
+        when(assistant.answer(isNull(), anyList())).thenReturn(new AssistantController.Reply("Your plan is ready.", PLAN));
+        when(assistant.answer(eq(PLAN), anyList())).thenThrow(new AiServiceOffline());
+        when(maps.map(any())).thenReturn(new AmapItinerary.Result("ready", List.of()));
+        Cookie traveler = account();
+        submit(traveler, UUID.randomUUID());
+        waitFor(traveler, state -> state.path("routes").isObject());
+        submit(traveler, UUID.randomUUID());
+        var state = waitFor(traveler, value -> value.path("error").isTextual());
+        assertThat(state.path("error").asText()).contains("GPU 实例未开机");
+        assertThat(state.path("plan").path("title").asText()).isEqualTo(PLAN.title());
+        assertThat(state.path("prompt").asText()).isEqualTo(PROMPT);
+        assertThat(state.path("routes").path("status").asText()).isEqualTo("ready");
+    }
+
+    @Test
     void resumesAJobWithAnExpiredWorkerLease() throws Exception {
         when(assistant.answer(isNull(), anyList())).thenReturn(new AssistantController.Reply("Recovered the reply.", null));
         Cookie traveler = account();

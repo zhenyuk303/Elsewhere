@@ -12,6 +12,7 @@ export type RouteDay = {
 export type ItineraryMap = {
   status: 'ready' | 'partial' | 'unresolved' | 'unsupported' | 'not_configured'
   days: RouteDay[]
+  center?: RoutePoint | null
 }
 
 export function planMapPoint(point: RoutePoint): Center {
@@ -20,7 +21,7 @@ export function planMapPoint(point: RoutePoint): Center {
 
 export function loadItineraryMap(plan: TravelPlan, signal: AbortSignal) {
   return travelRequest<ItineraryMap>('/amap/itinerary', 'POST', {
-    city: plan.mapCity?.trim() || plan.city,
+    city: plan.city, province: plan.province, mapCity: plan.mapCity,
     days: plan.days.map(day => ({ stops: day.stops.map(stop => ({
       label: stop.place, query: stop.mapPlace?.trim() || stop.place,
     })) })),

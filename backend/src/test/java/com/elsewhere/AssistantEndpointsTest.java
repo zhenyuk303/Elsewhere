@@ -61,7 +61,7 @@ class AssistantEndpointsTest {
 
     @Test
     void plannerValidatesTheProviderItineraryAndReturnsItToTheClient() throws Exception {
-        var provider = new PlannerAssistant(json, validator, mock(ChatModelProvider.class));
+        var provider = new PlannerAssistant(json, validator, mock(ChatModelProvider.class), new ChinaGeography());
         String generated = """
                 {"answer":"Here is your plan.","plan":{"title":"One day in Hangzhou",
                 "destination":"Hangzhou, China","city":"Hangzhou","province":"Zhejiang",
@@ -103,6 +103,11 @@ class AssistantEndpointsTest {
         assertThat(result.modelStatus()).isEqualTo("unavailable");
         assertThat(result.posts()).extracting(CommunitySearchAssistant.RelatedPost::id).contains("ne-temple-heaven");
         assertThat(result.sources()).isEmpty();
+
+        doThrow(new AiServiceOffline()).when(model).complete(any());
+        var offline = assistant.answer(List.of(new AssistantController.Message("user", "结合社区帖子和网上信息，推荐北京天坛。"))).search();
+        assertThat(offline.modelStatus()).isEqualTo("offline");
+        assertThat(offline.posts()).isEqualTo(result.posts());
     }
 
     @Test

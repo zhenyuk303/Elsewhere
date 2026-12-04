@@ -236,8 +236,15 @@ Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs
 
 | 变量 | 用途 |
 | --- | --- |
-| `DEEPSEEK_ELSE_API_KEY` | 当前实验模型的后端凭据。Guides 和 Community 共享模型接口 |
+| `DEEPSEEK_ELSE_API_KEY` | 对应私有模型 URL 留空时使用的 DeepSeek 凭据 |
 | `ELSEWHERE_DEEPSEEK_MODEL` | 可选，默认为 `deepseek-flash` |
+| `ELSEWHERE_PLANNER_MODEL_URL` | 可选的 Guides 规划模型地址，填写完整的 `/v1/chat/completions` URL。留空使用 DeepSeek |
+| `ELSEWHERE_PLANNER_MODEL_KEY` | 私有规划模型的 Bearer 密钥，由后端读取 |
+| `ELSEWHERE_PLANNER_MODEL_ID` | 私有规划模型 ID，默认为 `qwen3-14b-guidance-geo-v2` |
+| `ELSEWHERE_SEARCH_MODEL_URL` | 可选的 AI Search 问答模型地址，填写完整的 `/v1/chat/completions` URL |
+| `ELSEWHERE_SEARCH_MODEL_KEY` | 可选的 AI Search 专用 Bearer 密钥 |
+| `ELSEWHERE_SEARCH_MODEL_ID` | AI Search 模型 ID，默认为 `qwen3-14b-elsewhere-search` |
+| `ELSEWHERE_PRIVATE_AI_KEY` | 两个私有端点使用同一个密钥时，后端可在此配置一次 |
 | `ELSEWHERE_WEB_SEARCH_API_KEY` | 可选，Tavily 搜索凭据。也可使用 `TAVILY_API_KEY` |
 | `AMAP_JS_KEY` | 高德 Web 端（JS API）Key，供 Guides 的 AI Travel Planner 地图加载 SDK |
 | `AMAP_SECURITY_JS_CODE` | 与该 Key 对应的安全密钥，由后端地图代理读取 |
@@ -245,9 +252,13 @@ Generate private thumbnails with `node scripts/generate-footprint-thumbnails.mjs
 
 Guides 初次打开时没有行程，提出包含目的地与天数的规划需求后生成行程卡片，可继续修改或保存为攻略草稿。路线图按每日停靠顺序显示景点标记和高德实际道路线路，可切换查看单日或全部日期。中国大陆覆盖范围内，直线距离不超过 3 公里的路段尝试步行路线，更远的路段使用驾车路线。未确认地点或路段时页面会提示。高德 JS Key 白名单须包含实际访问前端的主机名。
 
+生成行程时，后端按用户提到的地名检索行政区划与本地景点参考，再将相关资料交给模型。高德按确认后的行政区代码查询地点，后端复核返回的地点代码。地点全部未定位时，地图可用高德返回的城市中心显示大致范围。数据覆盖、来源和更新依据见[地理数据说明](backend/src/main/resources/geography/SOURCES.md)。
+
 Community 的 Search AI 查询 MySQL 已发布帖子及首页共用的编辑精选目录。回复开头与推荐卡片使用同一批搜索结果，简单的找帖请求直接展示结果。需要解读帖子或网页内容时，问题和检索到的公开片段会发给模型。需要公开最新信息时，使用 Tavily 搜索并单独列出网页来源。模型不可用时，已检索的原帖和网页仍可打开。缺少 Tavily 凭据时，站内检索可用，联网区会提示未配置。
 
-替换成自有模型时，实现 Spring 的 `ChatModelProvider` 并将其作为首选 Bean，或替换当前的 `DeepSeekModel` Bean。Community 检索、来源展示和 Guides 行程结构验证都在模型适配器之外。
+使用 836 时，Guides 走地理增强 LoRA，AI Search 走关闭思考模式的基础 Qwen3-14B。后端分别使用 `http://127.0.0.1:18182/v1/chat/completions` 和 `http://127.0.0.1:18183/v1/chat/completions`。SSH 转发把本机端口接到 836 的回环端口 18082 和 18083。密钥放在忽略提交的 `backend/.env`，或由部署环境注入。
+
+私有模型暂时无法连接时，两处页面均提示重试。Guides 会保留已有行程及未成功发送的请求，AI Search 会继续显示已经检索到的来源。清除对应的私有模型 URL 并重启后端可切回 DeepSeek。
 
 Vite 已将 `/_AMapService` 转发到 Spring Boot。部署静态前端时，在同一站点将 `/api/` 和 `/_AMapService/` 转发到 Spring Boot，保留原请求路径。
 

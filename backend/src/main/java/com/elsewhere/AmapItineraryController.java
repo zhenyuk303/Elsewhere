@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class AmapItineraryController {
     record Request(@NotBlank @Size(max = 100) String city,
-                   @NotNull @Size(min = 1, max = 7) List<@NotNull @Valid DayInput> days) {
+                   @NotNull @Size(min = 1, max = 7) List<@NotNull @Valid DayInput> days,
+                   @Size(max = 80) String province, @Size(max = 60) String mapCity) {
         static Request fromPlan(AssistantTravelPlan plan) {
-            return new Request(preferred(plan.mapCity(), plan.city()), plan.days().stream().map(day ->
+            return new Request(plan.city(), plan.days().stream().map(day ->
                     new DayInput(day.stops().stream().map(stop ->
-                            new StopInput(stop.place(), preferred(stop.mapPlace(), stop.place()))).toList())).toList());
+                            new StopInput(stop.place(), preferred(stop.mapPlace(), stop.place()))).toList())).toList(),
+                    plan.province(), plan.mapCity());
         }
 
         private static String preferred(String lookup, String label) { return lookup == null || lookup.isBlank() ? label : lookup.strip(); }

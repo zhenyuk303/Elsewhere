@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -52,6 +54,12 @@ class CommunitySearchAssistant {
     private final CommunityWebSearch web;
     private final ChatModelProvider model;
     private final ObjectMapper json;
+
+    @Autowired
+    CommunitySearchAssistant(TravelCommunity community, EditorialCatalog catalog, CommunityWebSearch web,
+                             ChatModelProvider model, ObjectMapper json, ObjectProvider<PrivateAiModels> privateAi) {
+        this(community, catalog, web, privateAi.stream().findFirst().map(config -> config.search(model)).orElse(model), json);
+    }
 
     CommunitySearchAssistant(TravelCommunity community, EditorialCatalog catalog, CommunityWebSearch web,
                              ChatModelProvider model, ObjectMapper json) {
@@ -139,6 +147,8 @@ class CommunitySearchAssistant {
             if (!answer.truncated() && !answer.content().isBlank()) {
                 return respond(join(overview, answer.content().strip()), communityStatus, publishedStatus, webpages.status(), "ok", posts, webpages.sources());
             }
+        } catch (AiServiceOffline ex) {
+            return respond(fallback, communityStatus, publishedStatus, webpages.status(), "offline", posts, webpages.sources());
         } catch (ResponseStatusException | IOException ex) {
             // The independently retrieved evidence remains available.
         }

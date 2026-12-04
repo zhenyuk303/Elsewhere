@@ -5,8 +5,9 @@ import { dayColor, loadItineraryMap, planMapPoint, type ItineraryMap, type Route
 import type { TravelPlan } from './plannerPlan'
 import './planner-map-preview.css'
 
-const beijing: [number, number] = [116.3974, 39.9093]
-const startZoom = 12
+const overview: [number, number] = [105, 35]
+const overviewZoom = 4
+const cityZoom = 11
 const routePadding: [number, number, number, number] = [108, 35, 64, 42]
 
 const mapCategories = [
@@ -36,7 +37,7 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
   const lookupError = savedRoutes ? savedRoutes.error : current?.error
   const plotting = !!plan && ready && (savedRoutes ? savedRoutes.pending : !current)
   const localLookup = !savedRoutes
-  const mapInputs = plan ? JSON.stringify([plan.city, plan.mapCity, plan.days]) : ''
+  const mapInputs = plan ? JSON.stringify([plan.city, plan.province, plan.mapCity, plan.days]) : ''
 
   useEffect(() => {
     const request = new AbortController()
@@ -60,7 +61,7 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
         const provider = await loadAmap(publicKey)
         if (request.signal.aborted || !element) return
 
-        const map = new provider.Map(element, { center: beijing, zoom: startZoom, viewMode: '2D' })
+        const map = new provider.Map(element, { center: overview, zoom: overviewZoom, viewMode: '2D' })
         activeMap.current = map
         sdk.current = provider
         timer = window.setTimeout(() => reportFailure('The map did not finish loading. Try again.'), 12000)
@@ -106,9 +107,9 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
   useEffect(() => {
     const map = activeMap.current
     const provider = sdk.current
-    if (!ready || !map || !provider || !routes?.days.length) return
+    if (!ready || !map || !provider) return
     const overlays: AmapOverlay[] = []
-    for (const day of routes.days) {
+    for (const day of routes?.days ?? []) {
       if (focusedDay !== undefined && focusedDay !== day.number) continue
       const color = dayColor(day.number)
       for (const leg of day.legs) {
@@ -138,6 +139,10 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
     if (overlays.length) {
       map.add(overlays)
       map.setFitView(overlays, true, routePadding, 15)
+    } else if (routes?.center) {
+      map.setZoomAndCenter(cityZoom, planMapPoint(routes.center))
+    } else {
+      map.setZoomAndCenter(overviewZoom, overview)
     }
     drawn.current = overlays
     return () => {
@@ -150,7 +155,8 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
     const map = activeMap.current
     if (!map) return
     if (drawn.current.length) map.setFitView(drawn.current, true, routePadding, 15)
-    else map.setZoomAndCenter(startZoom, beijing)
+    else if (routes?.center) map.setZoomAndCenter(cityZoom, planMapPoint(routes.center))
+    else map.setZoomAndCenter(overviewZoom, overview)
   }
 
   const routeStatus = lookupError || (routes?.status === 'not_configured' ? 'Route search is not configured.'
@@ -213,7 +219,7 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
             </button>
           </div>
           <button type="button" aria-label={routes?.days.some(day => day.stops.some(stop => stop.position))
-            ? 'Fit travel route' : 'Center map on Beijing'} onClick={recenter}>
+            ? 'Fit travel route' : 'Center map'} onClick={recenter}>
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="6" />
               <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
@@ -222,7 +228,7 @@ export function PlannerMapPreview({ plan, savedRoutes }: {
         </div>
       ) : (
         <div className="planner-map-status">
-          <p role={error ? 'alert' : 'status'}>{error || 'Loading Beijing map…'}</p>
+          <p role={error ? 'alert' : 'status'}>{error || 'Loading travel map…'}</p>
           {error && <button type="button" onClick={() => { setError(''); setAttempt(value => value + 1) }}>Retry map</button>}
         </div>
       )}

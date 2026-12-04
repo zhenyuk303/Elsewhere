@@ -171,6 +171,26 @@ it('reopens a running task and restores the generated plan and conversation on a
   expect(fetch.mock.calls.filter(([url]) => url === `${plannerPath}/messages`)).toHaveLength(1)
 })
 
+it('shows the GPU outage in Guidance and restores the failed prompt for retry', async () => {
+  const prompt = 'Plan a day in Xiamen'
+  const error = 'AI 暂时连不上。如果 GPU 实例未开机，请在开机后重试。'
+  let attempted = false
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === `${plannerPath}/messages`) {
+      attempted = true
+      return Response.json({ ...empty, phase: 'CHAT', prompt, revision: 1 })
+    }
+    if (url === plannerPath) return Response.json(attempted ? { ...empty, prompt, error, revision: 2 } : empty)
+    return new Response(null, { status: 503 })
+  }))
+  render(<AiTravelPlanner onBack={() => {}} onSaveToGuides={() => {}} />)
+  await send(prompt)
+  const notice = await screen.findByText(/GPU 实例未开机/)
+  expect(notice).toHaveAttribute('role', 'alert')
+  expect(notice).toHaveClass('assistant-conversation__status')
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(prompt)
+})
+
 function setWidth(element: HTMLElement, width: number) {
   vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, 600))
 }

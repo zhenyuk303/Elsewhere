@@ -35,15 +35,15 @@ it('shows live map controls after Amap finishes and destroys the map on unmount'
   const { unmount } = render(<PlannerMapPreview />)
   await waitFor(() => expect(map.on).toHaveBeenCalledWith('complete', expect.any(Function)))
   expect(provider).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({
-    center: [116.3974, 39.9093], zoom: 12,
+    center: [105, 35], zoom: 4,
   }))
   act(complete)
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
   fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Center map on Beijing' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Center map' }))
   expect(map.zoomIn).toHaveBeenCalledOnce()
   expect(map.zoomOut).toHaveBeenCalledOnce()
-  expect(map.setZoomAndCenter).toHaveBeenCalledWith(12, [116.3974, 39.9093])
+  expect(map.setZoomAndCenter).toHaveBeenCalledWith(4, [105, 35])
   unmount()
   expect(map.destroy).toHaveBeenCalledOnce()
 })
@@ -101,7 +101,7 @@ it('draws provider road geometry with day labels, and removes the old overlays w
   expect(day).toHaveAttribute('aria-pressed', 'true')
   const [, routeRequest] = request.mock.calls.find(([url]) => url === '/api/amap/itinerary')!
   expect(JSON.parse(String(routeRequest?.body))).toMatchObject({
-    city: '北京市', days: [{ stops: [{ query: '天安门广场' }, { query: '故宫博物院' }] }],
+    city: 'Beijing', mapCity: '北京市', days: [{ stops: [{ query: '天安门广场' }, { query: '故宫博物院' }] }],
   })
   const calls = draw.mock.calls.length
   rerender(<PlannerMapPreview plan={plan} savedRoutes={{ result: savedMap, pending: false, busy: false, retry: vi.fn() }} />)
@@ -119,4 +119,28 @@ it('reports a map configuration failure and allows trying again', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('The map is not configured.')
   fireEvent.click(screen.getByRole('button', { name: 'Retry map' }))
   await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+})
+
+it('uses the verified city center when an itinerary has no confirmed markers', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ key: 'test-public-key' })))
+  let complete = () => {}
+  const setZoomAndCenter = vi.fn()
+  class TestMap {
+    on = vi.fn((_, listener: () => void) => { complete = listener })
+    destroy = vi.fn()
+    zoomIn = vi.fn()
+    zoomOut = vi.fn()
+    setZoomAndCenter = setZoomAndCenter
+    add = vi.fn()
+    remove = vi.fn()
+    setFitView = vi.fn()
+  }
+  vi.mocked(loadAmap).mockResolvedValue({ Map: TestMap, Marker: class {}, Polyline: class {} })
+  render(<PlannerMapPreview savedRoutes={{
+    result: { status: 'unresolved', days: [], center: { lng: 118.09, lat: 24.48 } },
+    pending: false, busy: false, retry: vi.fn(),
+  }} />)
+  await waitFor(() => expect(loadAmap).toHaveBeenCalled())
+  act(complete)
+  expect(setZoomAndCenter).toHaveBeenCalledWith(11, [118.09, 24.48])
 })
