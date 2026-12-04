@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { CommunityPhoto, CommunityPost } from './communityData'
 
 type SearchStatus = 'not_requested' | 'found' | 'empty' | 'unavailable' | 'not_configured'
@@ -21,22 +22,17 @@ export type CommunityAssistantSearch = {
   sources: { title: string; url: string; host: string; publishedAt: string; excerpt: string }[]
 }
 
-export function CommunityAssistantResults({ search, pending, failed, localPosts, onOpen }: {
-  search?: CommunityAssistantSearch
-  pending: boolean
-  failed: boolean
+export function CommunityAssistantResults({ search, localPosts, onOpen }: {
+  search: CommunityAssistantSearch
   localPosts: readonly CommunityPost[]
   onOpen: (post: RelatedPost, anchor: HTMLButtonElement) => void
 }) {
-  const communityStatus = search?.communityStatus
-  const webStatus = search?.webStatus
-  const posts = search?.posts ?? []
+  const id = useId()
+  const { communityStatus, webStatus, modelStatus, posts, sources } = search
   return (
     <>
-      <section className="community-assistant-related" aria-labelledby="community-assistant-related-title">
-        <h3 id="community-assistant-related-title">Related posts</h3>
-        {pending && <p role="status">Looking for posts and sources…</p>}
-        {failed && <p>Search could not be completed.</p>}
+      {communityStatus !== 'not_requested' && <section className="community-assistant-related" aria-labelledby={`${id}-posts`}>
+        <h3 id={`${id}-posts`}>Related posts</h3>
         {!posts.length && communityStatus === 'empty' && <p>No matching posts.</p>}
         {!posts.length && communityStatus === 'unavailable' && <p>Community search is temporarily unavailable.</p>}
         {!!posts.length && (
@@ -59,20 +55,16 @@ export function CommunityAssistantResults({ search, pending, failed, localPosts,
             })}
           </ol>
         )}
-        {search?.modelStatus === 'offline' && (
-          <p className="assistant-conversation__status" role="status">AI 暂时连不上。如果 GPU 实例未开机，请在开机后重试。已找到的来源仍可查看。</p>
-        )}
-        {search?.modelStatus === 'unavailable' && <p>AI summary unavailable. Retrieved sources are still shown.</p>}
-      </section>
-      {webStatus && webStatus !== 'not_requested' && (
-        <section className="community-assistant-related" aria-labelledby="community-assistant-web-title">
-          <h3 id="community-assistant-web-title">Web sources</h3>
+      </section>}
+      {webStatus !== 'not_requested' && (
+        <section className="community-assistant-related" aria-labelledby={`${id}-web`}>
+          <h3 id={`${id}-web`}>Web sources</h3>
           {webStatus === 'not_configured' && <p>Web search is not configured.</p>}
           {webStatus === 'empty' && <p>No matching web sources.</p>}
           {webStatus === 'unavailable' && <p>Web search is temporarily unavailable.</p>}
-          {!!search?.sources.length && (
+          {!!sources.length && (
             <ol className="community-assistant-sources">
-              {search.sources.map((source, index) => (
+              {sources.map((source, index) => (
                 <li key={source.url}>
                   <a className="community-assistant-post" href={source.url} target="_blank" rel="noopener noreferrer">
                     <span>
@@ -87,6 +79,10 @@ export function CommunityAssistantResults({ search, pending, failed, localPosts,
           )}
         </section>
       )}
+      {modelStatus === 'offline' && (
+        <p className="assistant-conversation__status" role="status">AI 暂时连不上。如果 GPU 实例未开机，请在开机后重试。已找到的来源仍可查看。</p>
+      )}
+      {modelStatus === 'unavailable' && <p className="assistant-conversation__status">AI summary unavailable. Retrieved sources are still shown.</p>}
     </>
   )
 }

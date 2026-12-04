@@ -387,6 +387,7 @@
 .community-assistant-related {
   margin-block-start: 12px;
   padding: 12px;
+  white-space: normal;
   border: 1px dashed var(--community-line);
   border-radius: 10px;
   background: rgb(255 255 255 / 48%);

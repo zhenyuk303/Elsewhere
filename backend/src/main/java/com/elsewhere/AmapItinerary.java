@@ -16,9 +16,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,9 +41,13 @@ class AmapItinerary {
     private record Cached<T>(T value, long expires) {}
 
     private static final Duration BUDGET = Duration.ofSeconds(28);
+    private static final Duration EXTRA_DAY_BUDGET = Duration.ofSeconds(6);
+    private static final long RETRY_DELAY = Duration.ofSeconds(1).toNanos();
     private static final long SPACING = TimeUnit.MILLISECONDS.toNanos(320);
+    private static final Set<Integer> RETRYABLE_HTTP = Set.of(408, 429, 500, 502, 503, 504);
+    private static final Set<String> RETRYABLE_AMAP = Set.of("10014", "10015", "10016", "10017", "10019", "10020", "10021", "10022", "10023");
     private static final Pattern COMPOUND = Pattern.compile("与|及|和(?=\\p{IsHan}{2})|、|/|\\s+(?:and|&)\\s+|[（(]", Pattern.CASE_INSENSITIVE);
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    private final HttpClient http;
     private final Semaphore capacity = new Semaphore(2);
     private final Map<String, Cached<Place>> positions = new LinkedHashMap<>();
     private final Map<String, Cached<List<Point>>> routes = new LinkedHashMap<>();
@@ -51,10 +57,16 @@ class AmapItinerary {
     private final String key;
     private final ChinaGeography geography;
 
+    @Autowired
     AmapItinerary(ObjectMapper json, @Value("${AMAP_WEB_KEY:}") String key, ChinaGeography geography) {
+        this(json, key, geography, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
+    }
+
+    AmapItinerary(ObjectMapper json, String key, ChinaGeography geography, HttpClient http) {
         this.json = json;
         this.key = key.strip();
         this.geography = geography;
+        this.http = http;
     }
 
     Result map(AmapItineraryController.Request plan) {
@@ -69,7 +81,8 @@ class AmapItinerary {
         if (!capacity.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Map routes are busy. Try again shortly.");
 
         var result = new ArrayList<Day>();
-        long deadline = System.nanoTime() + BUDGET.toNanos();
+        var budget = BUDGET.plus(EXTRA_DAY_BUDGET.multipliedBy(plan.days().size() - 1L));
+        long deadline = System.nanoTime() + budget.toNanos();
         boolean partial = false;
         try {
             for (var day : plan.days()) {
@@ -81,10 +94,12 @@ class AmapItinerary {
                     stops.add(new Stop(stops.size() + 1, input.label(),
                             place == null ? null : place.name, place == null ? null : place.point));
                 }
-                for (int index = 1; index < stops.size(); index++) {
-                    var from = stops.get(index - 1);
-                    var to = stops.get(index);
-                    if (from.position == null || to.position == null || from.position.equals(to.position)) continue;
+                Stop previous = null;
+                for (var to : stops) {
+                    if (to.position == null) continue;
+                    var from = previous;
+                    previous = to;
+                    if (from == null || from.position.equals(to.position)) continue;
                     String mode = separationKm(from.position, to.position) <= 3.0 ? "walking" : "driving";
                     var path = directions(from.position, to.position, mode, deadline);
                     if (path.isEmpty()) partial = true;
@@ -164,27 +179,41 @@ class AmapItinerary {
     }
 
     private JsonNode get(String path, Map<String, String> arguments, long deadline) throws InterruptedException {
+        var params = new StringBuilder("key=").append(encode(key));
+        arguments.forEach((name, value) -> params.append('&').append(name).append('=').append(encode(value)));
+        URI uri = URI.create("https://restapi.amap.com" + path + "?" + params);
+        var first = fetchAmapResponse(uri, deadline);
+        if (first != null) return first;
+        if (deadline - System.nanoTime() <= RETRY_DELAY) return json.missingNode();
+        TimeUnit.NANOSECONDS.sleep(RETRY_DELAY);
+        var second = fetchAmapResponse(uri, deadline);
+        return second == null ? json.missingNode() : second;
+    }
+
+    // A null response denotes a transient failure. A missing node means the provider has no usable result.
+    private JsonNode fetchAmapResponse(URI uri, long deadline) throws InterruptedException {
         long delay = reserveDelay(deadline);
         if (delay < 0) return json.missingNode();
         if (delay > 0) TimeUnit.NANOSECONDS.sleep(delay);
         long remaining = deadline - System.nanoTime();
         if (remaining <= 0) return json.missingNode();
-        var params = new StringBuilder("key=").append(encode(key));
-        arguments.forEach((name, value) -> params.append('&').append(name).append('=').append(encode(value)));
         try {
-            var request = HttpRequest.newBuilder(URI.create("https://restapi.amap.com" + path + "?" + params))
+            var request = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofNanos(Math.min(remaining, Duration.ofSeconds(5).toNanos()))).GET().build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (RETRYABLE_HTTP.contains(response.statusCode())) return null;
             if (response.statusCode() != 200 || response.body().length() > 1_000_000) return json.missingNode();
             var result = json.readTree(response.body());
             if (result == null) return json.missingNode();
             if ("1".equals(result.path("status").asText())) return result;
-            if (List.of("10001", "10002", "10003", "10004", "10005", "10009", "10013", "10021").contains(result.path("infocode").asText())) {
+            String code = result.path("infocode").asText();
+            if (RETRYABLE_AMAP.contains(code)) return null;
+            if (List.of("10001", "10002", "10003", "10004", "10005", "10009", "10013").contains(code)) {
                 throw unavailable();
             }
             return json.missingNode();
         } catch (IOException ex) {
-            return json.missingNode();
+            return null;
         }
     }
 

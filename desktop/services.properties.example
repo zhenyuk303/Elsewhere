@@ -1,0 +1,29 @@
+# Copy as services.properties in the Elsewhere data folder and restart the app.
+# Values are read by the local Spring Boot process and never packaged.
+
+# Private models use complete OpenAI-compatible chat completions URLs.
+ELSEWHERE_PLANNER_MODEL_URL=
+ELSEWHERE_PLANNER_MODEL_ID=qwen3-14b-guidance-geo-v2
+ELSEWHERE_PLANNER_MODEL_KEY=
+ELSEWHERE_SEARCH_MODEL_URL=
+ELSEWHERE_SEARCH_MODEL_ID=qwen3-14b-elsewhere-search
+ELSEWHERE_SEARCH_MODEL_KEY=
+ELSEWHERE_PRIVATE_AI_KEY=
+DEEPSEEK_ELSE_API_KEY=
+ELSEWHERE_DEEPSEEK_MODEL=deepseek-flash
+ELSEWHERE_WEB_SEARCH_API_KEY=
+
+# Use desktop-specific OAuth developer apps with the callback URLs in the guide.
+CLIENT_ID_GOOGLE=
+CLIENT_SECRET_GOOGLE=
+CLIENT_ID_GITHUB=
+CLIENT_SECRET_GITHUB=
+
+# Optional Redis service for presence. Set its actual port to enable it.
+REDIS_HOST=127.0.0.1
+REDIS_PORT=1
+REDIS_PASSWORD=
+
+AMAP_JS_KEY=
+AMAP_SECURITY_JS_CODE=
+AMAP_WEB_KEY=

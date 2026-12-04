@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import * as cardEntrance from '../transition/animateCardEntrance'
 import { CommunityPage } from './CommunityPage'
 
@@ -59,6 +59,47 @@ it('shows a small GPU outage notice and keeps retrieved posts available', async 
   const notice = await screen.findByText(/GPU 实例未开机/)
   expect(notice).toHaveAttribute('role', 'status')
   expect(screen.getByRole('button', { name: /Museum notes/ })).toBeVisible()
+})
+
+it('keeps each set of recommendations under its own answer across follow-ups', async () => {
+  const result = (id: string, city: string, title: string) => Response.json({
+    answer: `${city}的旅行建议 [P1]。`,
+    search: {
+      communityStatus: 'found', publishedStatus: 'empty', webStatus: 'not_requested', modelStatus: 'ok', sources: [],
+      posts: [{ id, source: 'editorial', title, author: 'Writer', location: city, excerpt: 'Travel notes' }],
+    },
+  })
+  const replies = [result('ne-temple-heaven', '北京', '北京天坛'), result('sw-xianwall', '西安', '西安城墙'),
+    Response.json({ message: 'Try again shortly.' }, { status: 503 })]
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/assistant/chat'
+    ? replies.shift() : Response.json({ posts: [], nextCursor: null })))
+
+  render(<CommunityPage ownerId={1} username="Reader" persistent />)
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  fireEvent.click(screen.getByRole('button', { name: 'AI assistant' }))
+  const ask = (question: string) => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: question } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  }
+
+  ask('北京的帖子推荐一下')
+  const beijing = await screen.findByRole('button', { name: /北京天坛/ })
+  ask('西安的呢，根据这些帖子你有什么建议吗')
+  expect(beijing).toBeVisible()
+  const xian = await screen.findByRole('button', { name: /西安城墙/ })
+  const beijingReply = screen.getByText('北京的旅行建议 [P1]。').closest<HTMLElement>('[data-role="assistant"]')!
+  const xianReply = screen.getByText('西安的旅行建议 [P1]。').closest<HTMLElement>('[data-role="assistant"]')!
+  expect(within(beijingReply).getByRole('button', { name: /\[P1\].*北京天坛/ })).toBe(beijing)
+  expect(within(xianReply).getByRole('button', { name: /\[P1\].*西安城墙/ })).toBe(xian)
+  expect(beijingReply).not.toContainElement(xian)
+  expect(xianReply).not.toContainElement(beijing)
+
+  ask('这些帖子还有什么建议？')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Try again shortly.')
+  expect(beijing).toBeVisible()
+  expect(xian).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+  expect(screen.queryByRole('heading', { name: 'Related posts' })).not.toBeInTheDocument()
 })
 
 it('uses server cursors for editorial posts and cycles back to the beginning on refresh', async () => {

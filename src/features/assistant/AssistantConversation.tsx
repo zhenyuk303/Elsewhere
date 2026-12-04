@@ -4,7 +4,7 @@ import type { CommunityAssistantSearch } from '../community/CommunityAssistantRe
 import { travelRequest } from '../travel/travelApi'
 import './assistant-conversation.css'
 
-export type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan | null }
+export type AssistantMessage = { role: 'user' | 'assistant'; content: string; plan?: TravelPlan | null; search?: CommunityAssistantSearch }
 type AssistantReply = { answer: string; plan?: TravelPlan; search?: CommunityAssistantSearch }
 
 export function useAssistantConversation(scope: 'planner' | 'community') {
@@ -12,7 +12,6 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
   const [messages, setMessages] = useState<AssistantMessage[]>([])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<AssistantReply>()
   const active = useRef<AbortController | null>(null)
 
   useEffect(() => () => active.current?.abort(), [])
@@ -27,13 +26,11 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
     setMessages(current => [...current, userMessage])
     setDraft('')
     setError('')
-    setResult(undefined)
     setPending(true)
     try {
       const reply = await travelRequest<AssistantReply>('/assistant/chat', 'POST', { scope, currentPlan, messages: history }, request.signal)
       if (request.signal.aborted) return
-      setMessages(current => [...current, { role: 'assistant', content: reply.answer, plan: reply.plan }])
-      setResult(reply)
+      setMessages(current => [...current, { role: 'assistant', content: reply.answer, plan: reply.plan, search: reply.search }])
       return reply
     } catch (failure) {
       if (!request.signal.aborted) {
@@ -56,20 +53,19 @@ export function useAssistantConversation(scope: 'planner' | 'community') {
     setDraft('')
     setPending(false)
     setError('')
-    setResult(undefined)
   }
 
-  return { draft, setDraft, messages, send, reset, pending, error, result }
+  return { draft, setDraft, messages, send, reset, pending, error }
 }
 
-export function AssistantConversation({ conversation, inputPlaceholder, renderPlan, children }: {
+export function AssistantConversation({ conversation, inputPlaceholder, renderPlan, renderSearch }: {
   conversation: Pick<ReturnType<typeof useAssistantConversation>, 'draft' | 'setDraft' | 'messages' | 'pending' | 'error'> & {
     send: () => unknown
     disabled?: boolean
   }
   inputPlaceholder: string
   renderPlan?: (plan: TravelPlan) => ReactNode
-  children?: ReactNode
+  renderSearch?: (search: CommunityAssistantSearch) => ReactNode
 }) {
   const inputId = useId()
   const scroll = useRef<HTMLDivElement>(null)
@@ -88,12 +84,12 @@ export function AssistantConversation({ conversation, inputPlaceholder, renderPl
             <div key={index} className="assistant-conversation__message" data-role={message.role}>
               {message.content}
               {message.plan && renderPlan?.(message.plan)}
+              {message.search && renderSearch?.(message.search)}
             </div>
           ))}
         </div>
         {pending && <p className="assistant-conversation__status" role="status">Waiting for a reply…</p>}
         {error && <p className="assistant-conversation__status" role="alert">{error}</p>}
-        {children}
       </div>
       <form className="assistant-conversation__composer" onSubmit={event => { event.preventDefault(); void send() }}>
         <label className="assistant-conversation__label" htmlFor={inputId}>Message</label>

@@ -9,7 +9,9 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,13 +28,16 @@ import static com.elsewhere.ApiTestRequests.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:travelcontent;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
-        "spring.datasource.username=${TEST_DB_USERNAME:sa}", "spring.datasource.password=${TEST_DB_PASSWORD:}"
+        "spring.datasource.username=${TEST_DB_USERNAME:sa}", "spring.datasource.password=${TEST_DB_PASSWORD:}",
+        "ELSEWHERE_SEARCH_MODEL_URL="
 })
 @AutoConfigureMockMvc
 @Transactional
@@ -161,8 +166,60 @@ class TravelContentFlowTest {
     }
 
     private MockHttpServletRequestBuilder search(Cookie reader, String question) throws Exception {
-        return write(post("/api/assistant/chat"), reader, Map.of("scope", "community",
-                "messages", List.of(Map.of("role", "user", "content", question))));
+        return search(reader, new AssistantController.Message("user", question));
+    }
+
+    private MockHttpServletRequestBuilder search(Cookie reader, AssistantController.Message... messages) throws Exception {
+        return write(post("/api/assistant/chat"), reader, Map.of("scope", "community", "messages", List.of(messages)));
+    }
+
+    @Test
+    void communitySearchUsesTheNewDestinationThenCarriesItIntoTheNextFollowUp() throws Exception {
+        when(model.complete(any())).thenReturn(new ChatModelProvider.Result("请参考帖子 [P1]。", false));
+        Cookie reader = account("destination_switch_reader");
+        String published = UUID.randomUUID().toString();
+        var xianPost = postFields("城墙附近的面馆", null);
+        xianPost.put("city", "西安");
+        xianPost.put("province", "陕西");
+        mvc.perform(write(put("/api/community/posts/{id}", published), reader, xianPost)).andExpect(status().isOk());
+
+        var beijing = new AssistantController.Message("user", "北京的帖子推荐一下");
+        var beijingReply = assistantReply(reader, beijing);
+        assertThat(beijingReply.at("/search/posts/0/location").asText()).isEqualTo("北京");
+
+        var xian = new AssistantController.Message("user", "西安的呢，根据这些帖子你有什么建议吗");
+        var xianReply = assistantReply(reader, beijing, answerMessage(beijingReply), xian);
+        assertThat(StreamSupport.stream(xianReply.at("/search/posts").spliterator(), false)
+                .map(post -> post.path("id").asText()))
+                .containsExactlyInAnyOrder("sw-terracotta", "sw-xianwall", "sw-wildgoose", published);
+
+        var destinationAfterReference = new AssistantController.Message("user", "根据这些帖子，西安市有什么建议吗");
+        var reorderedReply = assistantReply(reader, beijing, answerMessage(beijingReply), destinationAfterReference);
+        assertThat(reorderedReply.at("/search/posts")).isEqualTo(xianReply.at("/search/posts"));
+
+        var followUp = new AssistantController.Message("user", "这些帖子里哪里适合拍照？");
+        var followUpReply = assistantReply(reader, beijing, answerMessage(beijingReply), xian, answerMessage(xianReply), followUp);
+        assertThat(followUpReply.at("/search/posts")).isEqualTo(xianReply.at("/search/posts"));
+
+        var noMatch = assistantReply(reader, beijing, answerMessage(beijingReply), xian, answerMessage(xianReply),
+                new AssistantController.Message("user", "火星红砂谷的呢，根据这些帖子你有什么建议吗"));
+        assertThat(noMatch.at("/search/communityStatus").asText()).isEqualTo("empty");
+        assertThat(noMatch.at("/search/posts").isEmpty()).isTrue();
+
+        var prompts = ArgumentCaptor.forClass(ChatModelProvider.Request.class);
+        verify(model, times(4)).complete(prompts.capture());
+        var xianPrompt = json.readTree(prompts.getAllValues().get(1).messages().getLast().content());
+        assertThat(xianPrompt.path("priorTopic").asText()).isEmpty();
+        assertThat(xianPrompt.path("evidence").toString()).contains("西安城墙").doesNotContain("北京");
+    }
+
+    private JsonNode assistantReply(Cookie reader, AssistantController.Message... messages) throws Exception {
+        String body = mvc.perform(search(reader, messages)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(body);
+    }
+
+    private static AssistantController.Message answerMessage(JsonNode reply) {
+        return new AssistantController.Message("assistant", reply.path("answer").asText());
     }
 
     @Test

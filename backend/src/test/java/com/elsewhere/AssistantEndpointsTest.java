@@ -90,7 +90,7 @@ class AssistantEndpointsTest {
         var catalog = mock(EditorialCatalog.class);
         when(catalog.entries()).thenReturn(List.of(new EditorialCatalog.Entry("ne-temple-heaven", "北京天坛", "祈年殿",
                 "北京", "北京", "Nana看海", "Temple of Heaven", List.of())));
-        var assistant = new CommunitySearchAssistant(posts, catalog, web, model, json);
+        var assistant = new CommunitySearchAssistant(posts, catalog, web, new ChinaGeography(), model, json);
         when(posts.publishedSearchDocuments(anyList())).thenThrow(new DataAccessResourceFailureException("unavailable"));
         when(web.search(anyString())).thenReturn(new CommunityWebSearch.Result("unavailable", List.of()));
         when(model.complete(any())).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
@@ -117,7 +117,7 @@ class AssistantEndpointsTest {
         var web = mock(CommunityWebSearch.class);
         when(catalog.entries()).thenReturn(List.of(new EditorialCatalog.Entry("ne-temple-heaven", "北京天坛", "祈年殿",
                 "北京", "北京", "Nana看海", "Temple of Heaven", List.of())));
-        var searchAssistant = new CommunitySearchAssistant(mock(TravelCommunity.class), catalog, web, model, json);
+        var searchAssistant = new CommunitySearchAssistant(mock(TravelCommunity.class), catalog, web, new ChinaGeography(), model, json);
         var recommendation = new AssistantController.Message("user", "北京的帖子推荐几个呢");
 
         var reply = searchAssistant.answer(List.of(recommendation));

@@ -453,10 +453,9 @@ function CommunityWorkspace({ ownerId, username, repository = communityRepositor
                   <CommunityIcon name="close" />
                 </button>
               </header>
-              <AssistantConversation conversation={conversation} inputPlaceholder="Ask about community posts">
-                <CommunityAssistantResults search={conversation.result?.search} pending={conversation.pending}
-                  failed={!!conversation.error} localPosts={seedPosts} onOpen={(post, anchor) => void openRelated(post.id, anchor)} />
-              </AssistantConversation>
+              <AssistantConversation conversation={conversation} inputPlaceholder="Ask about community posts"
+                renderSearch={search => <CommunityAssistantResults search={search} localPosts={seedPosts}
+                  onOpen={(post, anchor) => void openRelated(post.id, anchor)} />} />
             </aside>
           )}
           <div className="community-scroll" ref={scroll} role="region" aria-label={section === 'search' ? 'Search results' : 'Posts'} aria-busy={feedBusy} tabIndex={0}>

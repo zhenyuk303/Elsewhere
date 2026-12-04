@@ -99,7 +99,7 @@ it('keeps the search query and results while opening, closing, and restarting th
   fireEvent.click(toggle)
   const assistant = within(screen.getByRole('complementary', { name: 'AI Assistant' }))
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  expect(assistant.getByRole('heading', { name: 'Related posts' })).toBeVisible()
+  expect(assistant.queryByRole('heading', { name: 'Related posts' })).not.toBeInTheDocument()
   const message = assistant.getByRole('textbox', { name: 'Message' })
   fireEvent.change(message, { target: { value: 'Find quiet riverside walks.' } })
   fireEvent.click(assistant.getByRole('button', { name: 'Send' }))
